@@ -1,0 +1,3313 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>CarEngineSynth — ทดลองเสียงเครื่องยนต์ &amp; จูนรถจริง (Web Audio Preview)</title>
+  <style>
+    :root {
+      --bg: #0a0c11;
+      --surface: #141821;
+      --card: #1b212e;
+      --card-hover: #22293a;
+      --border: #273044;
+      --text: #f3f6fc;
+      --muted: #8b95aa;
+      --red: #ff2e3b;
+      --amber: #ffb020;
+      --cyan: #00e5ff;
+      --green: #22c55e;
+      --accent: #ff4d2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input[type="text"], input[type="search"] {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: radial-gradient(circle at top center, #161c2c 0%, var(--bg) 58%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 20px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 10px var(--red);
+      transition: background 0.2s, box-shadow 0.2s;
+      flex-shrink: 0;
+    }
+
+    .dot.running {
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      letter-spacing: 0.5px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .gauge-wrap {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+    }
+
+    canvas#tachometer {
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+      display: block;
+    }
+
+    /* Live Animated SVG Car Stage */
+    .car-stage-panel {
+      background: radial-gradient(ellipse at 50% 88%, rgba(255, 77, 46, 0.14) 0%, #0d111a 64%, #090b10 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 14px 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .car-stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 11px;
+    }
+
+    .car-stage-title {
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .car-stage-pill {
+      font-family: monospace;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.28);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    .car-stage-svg-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .car-stage-svg {
+      width: 100%;
+      max-width: 440px;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    .profile-car-thumb {
+      width: 100%;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 10, 16, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 9px;
+      margin: 3px 0 2px;
+      padding: 2px 6px;
+    }
+
+    .profile-car-thumb svg {
+      width: 100%;
+      max-width: 112px;
+      height: 32px;
+      display: block;
+    }
+
+    .veh-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .veh-car-thumb {
+      width: 56px;
+      height: 24px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 10, 16, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 7px;
+      padding: 1px 3px;
+    }
+
+    .veh-car-thumb svg {
+      width: 50px;
+      height: 20px;
+      display: block;
+    }
+
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .banner-car-thumb {
+      width: 68px;
+      height: 28px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 10, 16, 0.65);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      border-radius: 8px;
+      padding: 2px 4px;
+    }
+
+    .banner-car-thumb svg {
+      width: 60px;
+      height: 24px;
+      display: block;
+    }
+
+    /* Main Tabs */
+    .main-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      color: var(--muted);
+      padding: 9px 6px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      border-color: var(--accent);
+      color: var(--text);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    /* Segmented Controls */
+    .trans-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      flex: 1;
+      min-width: 220px;
+      gap: 4px;
+    }
+
+    .segmented.three {
+      grid-template-columns: repeat(3, 1fr);
+      min-width: 0;
+    }
+
+    .seg-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 8px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .seg-btn.active {
+      background: rgba(0, 229, 255, 0.14);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .seg-btn.active.mt {
+      background: rgba(255, 107, 43, 0.16);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .pill-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      background: var(--card-hover);
+      border-color: #3a4663;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .pill-btn.small {
+      padding: 5px 10px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+
+    .pill-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 77, 46, 0.16);
+      color: var(--text);
+    }
+
+    .trans-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 6px 10px;
+      flex-wrap: wrap;
+    }
+
+    .pedals {
+      display: grid;
+      grid-template-columns: 1fr 1.8fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .pedal {
+      height: 74px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.08s, background 0.08s, border-color 0.08s;
+    }
+
+    .pedal small {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .pedal.brake.pressed {
+      background: var(--red);
+      border-color: #ff6b74;
+      transform: scale(0.98);
+    }
+
+    .pedal.brake.pressed small {
+      color: #fff;
+    }
+
+    .pedal.gas.pressed {
+      background: var(--accent);
+      border-color: #fff;
+      color: #0b0d12;
+      transform: scale(0.98);
+    }
+
+    .pedal.gas.pressed small {
+      color: #161922;
+    }
+
+    .shifters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 2px 2px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 8 Car Presets Grid */
+    .profiles {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .profile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .profile-card:hover {
+      border-color: #414d68;
+      background: #181d29;
+    }
+
+    .profile-card.selected {
+      border-width: 2px;
+      border-color: var(--card-accent, var(--accent));
+      background: rgba(255, 255, 255, 0.055);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .profile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .profile-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .profile-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--card-accent, var(--accent));
+      flex-shrink: 0;
+    }
+
+    .profile-key {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: monospace;
+    }
+
+    .profile-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--card-accent, var(--accent));
+      letter-spacing: 0.2px;
+    }
+
+    .profile-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .profile-meta {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #c7d1e4;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Real-World Vehicle Search */
+    .search-box {
+      width: 100%;
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      margin-bottom: 8px;
+    }
+
+    .search-box:focus {
+      border-color: var(--cyan);
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.12);
+    }
+
+    .active-vehicle-banner {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 12px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .vehicle-list {
+      max-height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 4px;
+    }
+
+    .vehicle-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .vehicle-item:hover {
+      border-color: #425070;
+      background: var(--card-hover);
+    }
+
+    .vehicle-item.selected {
+      border-color: var(--green);
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .veh-name {
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    .veh-meta {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .veh-badge {
+      font-family: monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.28);
+      border-radius: 7px;
+      padding: 3px 7px;
+      white-space: nowrap;
+    }
+
+    .gear-count-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .gear-count-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 7px 4px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .gear-count-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 77, 46, 0.16);
+      color: var(--text);
+    }
+
+    .per-gear-box {
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin: 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Sliders */
+    .sliders-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      gap: 8px;
+    }
+
+    .slider-val {
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent);
+      min-width: 54px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+    }
+
+    /* Telemetry Readout Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tele-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .tele-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .tele-value {
+      margin-top: 3px;
+      font-family: monospace;
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .tele-value.accent { color: var(--accent); }
+    .tele-value.cyan { color: var(--cyan); }
+    .tele-value.amber { color: var(--amber); }
+
+    .throttle-bar-wrap {
+      height: 6px;
+      background: #0d1018;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .throttle-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--amber), var(--red));
+      transition: width 0.04s linear;
+    }
+
+    .toggles {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .toggle input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .ignition-btn {
+      width: 100%;
+      height: 60px;
+      border: none;
+      border-radius: 18px;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: #fff;
+      background: var(--green);
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.25);
+      transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+    }
+
+    .ignition-btn.running {
+      background: var(--red);
+      box-shadow: 0 8px 24px rgba(255, 46, 59, 0.3);
+    }
+
+    .ignition-btn:active {
+      transform: scale(0.985);
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    kbd {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: monospace;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <div id="statusDot" class="dot"></div>
+        <div>
+          <h1>CarEngineSynth</h1>
+          <p>Web Audio DSP — 8 เสียงเครื่อง + 50+ รุ่นรถจริง (1990s–2026)</p>
+        </div>
+      </div>
+      <div class="badge" id="modeBadge">STANDBY</div>
+    </header>
+
+    <!-- Always-Visible Tachometer -->
+    <section class="panel">
+      <div class="gauge-wrap">
+        <canvas id="tachometer" width="420" height="340"></canvas>
+      </div>
+    </section>
+
+    <!-- Always-Visible Live Animated SVG Car Stage -->
+    <section class="car-stage-panel" id="carStagePanel" aria-label="Live Car Stage">
+      <div class="car-stage-head">
+        <div class="car-stage-title">
+          <span id="stageCarName">Shelby GT500</span>
+          <span id="stageBodyPill" class="car-stage-pill">MUSCLE COUPE</span>
+        </div>
+        <span id="stageStatusLabel" style="font-family:monospace;font-size:10.5px;color:var(--muted);font-weight:700;">IDLE · 0 km/h</span>
+      </div>
+      <div id="liveCarStage" class="car-stage-svg-wrap"></div>
+    </section>
+
+    <!-- Always-Visible Transmission & Pedals -->
+    <section class="panel">
+      <div class="trans-row">
+        <div class="segmented" role="group" aria-label="โหมดเกียร์">
+          <button id="modeAtBtn" class="seg-btn active" type="button">เกียร์ออโต้ (A/T)</button>
+          <button id="modeMtBtn" class="seg-btn" type="button">เกียร์ธรรมดา (M/T)</button>
+        </div>
+        <button id="neutralRevBtn" class="pill-btn" type="button">เบิ้ลว่าง (N)</button>
+      </div>
+
+      <div class="trans-hint">
+        <span id="transDesc">A/T (DSG/DCT): เปลี่ยนเกียร์อัตโนมัติ ตัดรอบไว ~75ms พร้อมเสียงตดกระชับ</span>
+        <span id="gearSummaryBadge" style="color:var(--cyan);font-family:monospace;font-weight:800;">6-SPEED</span>
+      </div>
+
+      <div class="pedals">
+        <button id="brakeBtn" class="pedal brake" type="button">
+          เบรก
+          <small>กดค้าง / ↓</small>
+        </button>
+        <button id="gasBtn" class="pedal gas" type="button">
+          เหยียบคันเร่ง
+          <small>กดค้าง / Space / ↑</small>
+        </button>
+      </div>
+
+      <div class="shifters">
+        <button id="shiftDownBtn" class="pill-btn" type="button">เกียร์ลง (−) [Q]</button>
+        <button id="shiftUpBtn" class="pill-btn" type="button">เกียร์ขึ้น (+) [E]</button>
+      </div>
+    </section>
+
+    <!-- Clean 3-Tab Navigation -->
+    <nav class="main-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="sound" type="button" role="tab">เสียงเครื่อง &amp; จูนเสียง</button>
+      <button class="tab-btn" data-tab="vehicle" type="button" role="tab">รถของฉัน &amp; เกียร์ลึก</button>
+      <button class="tab-btn" data-tab="acoustic" type="button" role="tab">ห้องโดยสาร &amp; เช็ครอบ</button>
+    </nav>
+
+    <!-- TAB 1: 8 Engine Sound Presets + Sound Dynamics + Master -->
+    <div id="tab-sound" class="tab-pane active">
+      <div class="section-label">
+        <span>เลือกเสียงเครื่องยนต์ (8 รุ่น — กดคีย์ 1–8)</span>
+        <span id="activeCarLabel" style="color:var(--accent);">Shelby GT500</span>
+      </div>
+      <section id="profilesGrid" class="profiles"></section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">ปรับแต่งเสียงเครื่องยนต์ (Sound Dynamics)</div>
+            <div class="panel-sub" id="dynamicsCarSub">บันทึกแยกตามรุ่นรถ: Shelby GT500</div>
+          </div>
+          <button id="resetDynamicsBtn" class="pill-btn small" type="button">รีเซ็ตเสียงเดิม</button>
+        </div>
+
+        <div class="sliders-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>เบสโทนต่ำ (Sub-Bass 0.25x &amp; 0.5x + Low-Shelf)</span>
+              <span id="subBassVal" class="slider-val">115%</span>
+            </div>
+            <input id="subBassSlider" type="range" min="0" max="150" value="115" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>ความดุดัน / แตกพร่า (Aggression)</span>
+              <span id="aggressionVal" class="slider-val">82%</span>
+            </div>
+            <input id="aggressionSlider" type="range" min="0" max="100" value="82" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>โทนเสียงท่อ (Exhaust Tone)</span>
+              <span id="toneVal" class="slider-val">58%</span>
+            </div>
+            <input id="toneSlider" type="range" min="0" max="100" value="58" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span id="turboSliderTitle">เทอร์โบ / ซูเปอร์ชาร์จ (Turbo / SC Whine)</span>
+              <span id="turboVal" class="slider-val">85%</span>
+            </div>
+            <input id="turboSlider" type="range" min="0" max="100" value="85" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>ท่อตดปุ้งปั้ง (Pops &amp; Bangs)</span>
+              <span id="popsVal" class="slider-val">72%</span>
+            </div>
+            <input id="popsSlider" type="range" min="0" max="100" value="72" />
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="slider-row">
+          <span style="font-size:13px;font-weight:800;">ความดังเสียงหลัก</span>
+          <input id="volumeSlider" type="range" min="0" max="100" value="80" />
+          <span id="volumeLabel" style="font-size:13px;font-weight:800;width:42px;text-align:right;font-family:monospace;">80%</span>
+        </div>
+        <div class="toggles">
+          <label class="toggle">
+            <input id="turboToggle" type="checkbox" checked />
+            เปิดเสียงเทอร์โบ / ซูเปอร์ชาร์จ + BOV
+          </label>
+          <label class="toggle">
+            <input id="popsToggle" type="checkbox" checked />
+            เปิดเสียงท่อตด ปุ้งปั้ง (Pops &amp; Bangs)
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: Real-World Vehicle Search (1990s-2026) + Deep Gearbox & Per-Gear Shift RPM -->
+    <div id="tab-vehicle" class="tab-pane">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">ค้นหารุ่นรถปัจจุบันของคุณ (My Car Search)</div>
+            <div class="panel-sub">58 รุ่นรถจริง ตั้งแต่ปี 1990s ถึง 2026 — แตะเลือกเพื่อจูนเกียร์และรอบอัตโนมัติ</div>
+          </div>
+          <span id="vehicleCountBadge" style="font-size:11px;font-weight:800;color:var(--cyan);">58 รุ่น</span>
+        </div>
+
+        <div class="active-vehicle-banner">
+          <div class="banner-left">
+            <div id="selectedVehicleThumb" class="banner-car-thumb"></div>
+            <div>
+              <div style="font-weight:800;color:var(--green);" id="selectedVehicleTitle">ค่าเริ่มต้น (Custom 6-Speed)</div>
+              <div style="font-size:10.5px;color:var(--muted);" id="selectedVehicleMeta">แตะเลือกรถด้านล่างเพื่อตั้งค่าเกียร์ อัตราทด รอบเปลี่ยนเกียร์ และขนาดล้อ</div>
+            </div>
+          </div>
+          <button id="resetVehicleTuningBtn" class="pill-btn small" type="button">รีเซ็ตเกียร์</button>
+        </div>
+
+        <input id="vehicleSearchInput" class="search-box" type="search" placeholder="ค้นหายี่ห้อ รุ่น ปี หรือเกียร์ เช่น Civic, Vios, Kia, เกีย, เกาหลี, Revo, D-Max, BYD, 5MT..." />
+
+        <div class="chip-row" id="vehicleCategoryChips">
+          <button class="chip active" data-cat="ALL" type="button">ทั้งหมด</button>
+          <button class="chip" data-cat="CLASSIC" type="button">รถเก่า 1990s–2012</button>
+          <button class="chip" data-cat="MODERN" type="button">รถยุคใหม่ 2015–2026</button>
+          <button class="chip" data-cat="EV" type="button">รถไฟฟ้า EV</button>
+        </div>
+
+        <div id="vehicleList" class="vehicle-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">ตั้งค่าเกียร์และรอบเชิงลึก (Deep Gearbox &amp; Per-Gear RPM)</div>
+            <div class="panel-sub">ปรับจำนวนเกียร์ รอบเดินเบา/เรดไลน์ รอบเปลี่ยนเกียร์แต่ละเกียร์ ขนาดล้อ และแรงเฉื่อย</div>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-bottom:6px;">
+          <span>จำนวนเกียร์ (Gear Count)</span>
+          <span id="gearCountLabel" style="color:var(--accent);">6 เกียร์</span>
+        </div>
+        <div class="gear-count-row" id="gearCountRow">
+          <button class="gear-count-btn" data-gears="1" type="button">EV (1)</button>
+          <button class="gear-count-btn" data-gears="4" type="button">4 เกียร์</button>
+          <button class="gear-count-btn" data-gears="5" type="button">5 เกียร์</button>
+          <button class="gear-count-btn active" data-gears="6" type="button">6 เกียร์</button>
+          <button class="gear-count-btn" data-gears="7" type="button">7 เกียร์</button>
+          <button class="gear-count-btn" data-gears="8" type="button">8 เกียร์</button>
+        </div>
+
+        <div class="sliders-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>รอบเดินเบา (Idle RPM)</span>
+              <span id="customIdleVal" class="slider-val">720 RPM</span>
+            </div>
+            <input id="customIdleSlider" type="range" min="500" max="1500" step="10" value="720" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>รอบเรดไลน์สูงสุด (Redline RPM)</span>
+              <span id="customRedlineVal" class="slider-val">7500 RPM</span>
+            </div>
+            <input id="customRedlineSlider" type="range" min="4000" max="12000" step="100" value="7500" />
+          </div>
+        </div>
+
+        <div class="per-gear-box">
+          <div class="section-label" style="margin:0 0 2px;">
+            <span>รอบเปลี่ยนเกียร์แยกแต่ละเกียร์ (Per-Gear Shift RPM)</span>
+            <span style="font-size:10px;color:var(--cyan);">ใช้จริงในเกียร์ A/T &amp; แจ้งเตือน M/T</span>
+          </div>
+          <div id="perGearSliders" class="sliders-stack"></div>
+        </div>
+
+        <div class="sliders-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>ขนาดล้อ (Wheel Size)</span>
+              <span id="wheelSizeVal" class="slider-val">17"</span>
+            </div>
+            <input id="wheelSizeSlider" type="range" min="13" max="22" step="1" value="17" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>แรงเฉื่อยฟลายวีล (Flywheel Inertia: เบา → หนัก)</span>
+              <span id="flywheelVal" class="slider-val">0.45</span>
+            </div>
+            <input id="flywheelSlider" type="range" min="10" max="100" step="5" value="45" />
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: Acoustic Factors + Car RPM & Throttle Check / Tuner -->
+    <div id="tab-acoustic" class="tab-pane">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">ปัจจัยระบบเสียงในห้องโดยสาร (Acoustic Factors)</div>
+            <div class="panel-sub">ปรับ EQ ป้องกันลำโพงแตก ชดเชยเสียงลมตามความเร็ว และความนุ่มทุ้มในห้องโดยสาร</div>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-bottom:6px;">
+          <span>ประเภทลำโพง (Speaker Preset)</span>
+          <span id="speakerPresetNote" style="color:var(--cyan);font-size:10.5px;">ป้องกันเบสต่ำ &lt;38Hz + บูสต์ 85Hz</span>
+        </div>
+        <div class="segmented three" style="margin-bottom:12px;" id="speakerPresetGroup">
+          <button class="seg-btn active" data-speaker="STOCK_CAR" type="button">ลำโพงเดิมรถ</button>
+          <button class="seg-btn" data-speaker="SUBWOOFER" type="button">มีซับวูฟเฟอร์</button>
+          <button class="seg-btn" data-speaker="AUX_STUDIO" type="button">AUX / หูฟัง</button>
+        </div>
+
+        <div class="sliders-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>ชดเชยเสียงลม/ถนนตามความเร็ว (Speed Volume Comp)</span>
+              <span id="speedCompVal" class="slider-val">35%</span>
+            </div>
+            <input id="speedCompSlider" type="range" min="0" max="100" value="35" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>ความอบอุ่นห้องโดยสาร (Cabin Warmth)</span>
+              <span id="cabinWarmthVal" class="slider-val">50%</span>
+            </div>
+            <input id="cabinWarmthSlider" type="range" min="0" max="100" value="50" />
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">เช็ครอบรถ &amp; จูนคันเร่ง (RPM &amp; Throttle Check)</div>
+            <div class="panel-sub">ตรวจรอบจำลอง คันเร่ง Peak RPM และปรับให้แมตช์กับรถจริง</div>
+          </div>
+          <button id="resetPeakBtn" class="pill-btn small" type="button">รีเซ็ต Peak</button>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="tele-box">
+            <div class="tele-label">LIVE RPM</div>
+            <div id="liveRpmReadout" class="tele-value accent">720</div>
+          </div>
+          <div class="tele-box">
+            <div class="tele-label">THROTTLE</div>
+            <div id="liveThrottleReadout" class="tele-value cyan">0%</div>
+          </div>
+          <div class="tele-box">
+            <div class="tele-label">PEAK RPM</div>
+            <div id="peakRpmReadout" class="tele-value amber">720</div>
+          </div>
+        </div>
+
+        <div class="throttle-bar-wrap" aria-label="Throttle level">
+          <div id="throttleBarFill" class="throttle-bar-fill"></div>
+        </div>
+
+        <div class="sliders-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>ความไวคันเร่ง (Throttle Sensitivity)</span>
+              <span id="throttleSensVal" class="slider-val">1.00x</span>
+            </div>
+            <input id="throttleSensSlider" type="range" min="50" max="250" value="100" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <span>สเกลรอบเครื่อง (RPM Scale)</span>
+              <span id="rpmScaleVal" class="slider-val">1.00x</span>
+            </div>
+            <input id="rpmScaleSlider" type="range" min="70" max="140" value="100" />
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <button id="ignitionBtn" class="ignition-btn" type="button">สตาร์ตเครื่องยนต์ (START)</button>
+
+    <div class="hint">
+      คีย์ลัด: <kbd>Space</kbd> หรือ <kbd>↑</kbd> คันเร่ง · <kbd>↓</kbd> เบรก · <kbd>Q</kbd>/<kbd>E</kbd> เปลี่ยนเกียร์ · <kbd>M</kbd> สลับ A/T–M/T · <kbd>1</kbd>–<kbd>8</kbd> เปลี่ยนเสียงเครื่อง<br/>
+      เปิดไฟล์นี้ด้วย Chrome / Edge และต่อสาย AUX หรือ Bluetooth เข้าลำโพงเพื่อสัมผัสเบสโทนต่ำเต็มพลัง
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 8 ENGINE SOUND PRESETS
+    // =========================================================================
+    const PROFILES = [
+      {
+        id: "gt500",
+        name: "Shelby GT500",
+        tag: "V8 Supercharged",
+        sub: "V8 ซูเปอร์ชาร์จ หอนดุดัน เบสทุ้มแน่น",
+        idleRpm: 720,
+        redlineRpm: 7500,
+        maxRpm: 8000,
+        firingOrders: 2.0,
+        sub25Gain: 0.58,
+        sub50Gain: 0.64,
+        fundGain: 0.76,
+        h2Gain: 0.38,
+        h3Gain: 0.22,
+        rumbleDepth: 0.48,
+        rumbleRatio: 0.25,
+        drive: 3.9,
+        filterBase: 185,
+        filterRpm: 0.22,
+        filterLoad: 1650,
+        raspGain: 0.22,
+        forcedInduction: "supercharger",
+        turboGain: 0.72,
+        popsGain: 0.78,
+        vtecRpm: 0,
+        accent: "#ff4d2e",
+        bodyStyle: "MUSCLE_COUPE",
+        futuristic: false,
+        defaultDynamics: { subBass: 115, aggression: 82, tone: 58, turbo: 85, pops: 72 }
+      },
+      {
+        id: "hellcat",
+        name: "Dodge Hellcat",
+        tag: "V8 Deep Bass",
+        sub: "V8 เบสหนักสะเทือนพื้น ซูเปอร์ชาร์จโหด",
+        idleRpm: 680,
+        redlineRpm: 6500,
+        maxRpm: 7000,
+        firingOrders: 2.0,
+        sub25Gain: 0.74,
+        sub50Gain: 0.76,
+        fundGain: 0.80,
+        h2Gain: 0.34,
+        h3Gain: 0.18,
+        rumbleDepth: 0.60,
+        rumbleRatio: 0.25,
+        drive: 4.5,
+        filterBase: 155,
+        filterRpm: 0.18,
+        filterLoad: 1400,
+        raspGain: 0.24,
+        forcedInduction: "supercharger",
+        turboGain: 0.85,
+        popsGain: 0.82,
+        vtecRpm: 0,
+        accent: "#ff2e3b",
+        bodyStyle: "MUSCLE_COUPE",
+        futuristic: false,
+        defaultDynamics: { subBass: 135, aggression: 92, tone: 42, turbo: 90, pops: 78 }
+      },
+      {
+        id: "huracan",
+        name: "Huracán V10",
+        tag: "V10 Naturally Aspirated",
+        sub: "รอบจัด แผดแหลมสะใจสไตล์ซูเปอร์คาร์",
+        idleRpm: 1050,
+        redlineRpm: 8700,
+        maxRpm: 9400,
+        firingOrders: 5.0,
+        sub25Gain: 0.28,
+        sub50Gain: 0.30,
+        fundGain: 0.62,
+        h2Gain: 0.50,
+        h3Gain: 0.38,
+        rumbleDepth: 0.12,
+        rumbleRatio: 0.50,
+        drive: 3.3,
+        filterBase: 360,
+        filterRpm: 0.44,
+        filterLoad: 2700,
+        raspGain: 0.26,
+        forcedInduction: "none",
+        turboGain: 0.0,
+        popsGain: 0.84,
+        vtecRpm: 0,
+        accent: "#f59e0b",
+        bodyStyle: "SUPERCAR",
+        futuristic: false,
+        defaultDynamics: { subBass: 85, aggression: 78, tone: 88, turbo: 0, pops: 82 }
+      },
+      {
+        id: "gtr",
+        name: "Nissan GT-R R35",
+        tag: "V6 Twin-Turbo",
+        sub: "V6 เทอร์โบคู่ คำรามทุ้มลึก เปลี่ยนเกียร์กระชับ",
+        idleRpm: 800,
+        redlineRpm: 7100,
+        maxRpm: 7800,
+        firingOrders: 3.0,
+        sub25Gain: 0.48,
+        sub50Gain: 0.54,
+        fundGain: 0.72,
+        h2Gain: 0.42,
+        h3Gain: 0.26,
+        rumbleDepth: 0.26,
+        rumbleRatio: 0.333,
+        drive: 3.9,
+        filterBase: 220,
+        filterRpm: 0.28,
+        filterLoad: 2050,
+        raspGain: 0.24,
+        forcedInduction: "turbo",
+        turboGain: 0.82,
+        popsGain: 0.88,
+        vtecRpm: 0,
+        accent: "#ef4444",
+        bodyStyle: "JDM_COUPE",
+        futuristic: false,
+        defaultDynamics: { subBass: 110, aggression: 80, tone: 62, turbo: 88, pops: 85 }
+      },
+      {
+        id: "supra",
+        name: "Supra MK4 2JZ",
+        tag: "I6 Turbo",
+        sub: "6 สูบเรียง 2JZ เทอร์โบวี้ด โบว์ออฟ ท่อตดปุ้งปั้ง",
+        idleRpm: 820,
+        redlineRpm: 7600,
+        maxRpm: 8400,
+        firingOrders: 3.0,
+        sub25Gain: 0.40,
+        sub50Gain: 0.46,
+        fundGain: 0.68,
+        h2Gain: 0.46,
+        h3Gain: 0.30,
+        rumbleDepth: 0.18,
+        rumbleRatio: 0.50,
+        drive: 4.1,
+        filterBase: 245,
+        filterRpm: 0.30,
+        filterLoad: 2250,
+        raspGain: 0.28,
+        forcedInduction: "turbo",
+        turboGain: 0.96,
+        popsGain: 1.0,
+        vtecRpm: 0,
+        accent: "#ff8a00",
+        bodyStyle: "JDM_COUPE",
+        futuristic: false,
+        defaultDynamics: { subBass: 100, aggression: 84, tone: 68, turbo: 96, pops: 95 }
+      },
+      {
+        id: "wrx",
+        name: "Subaru WRX STI",
+        tag: "Flat-4 Boxer",
+        sub: "สูบนอน Boxer กระพือเป็นเอกลักษณ์ เบสทุ้มตึ้บ",
+        idleRpm: 780,
+        redlineRpm: 7000,
+        maxRpm: 7600,
+        firingOrders: 2.0,
+        sub25Gain: 0.56,
+        sub50Gain: 0.62,
+        fundGain: 0.70,
+        h2Gain: 0.34,
+        h3Gain: 0.20,
+        rumbleDepth: 0.66,
+        rumbleRatio: 0.333,
+        drive: 3.6,
+        filterBase: 195,
+        filterRpm: 0.22,
+        filterLoad: 1650,
+        raspGain: 0.22,
+        forcedInduction: "turbo",
+        turboGain: 0.68,
+        popsGain: 0.84,
+        vtecRpm: 0,
+        accent: "#38bdf8",
+        bodyStyle: "SEDAN",
+        futuristic: false,
+        defaultDynamics: { subBass: 120, aggression: 76, tone: 50, turbo: 74, pops: 80 }
+      },
+      {
+        id: "typer",
+        name: "Civic Type R",
+        tag: "I4 VTEC Turbo",
+        sub: "4 สูบเทอร์โบ VTEC เปิดรอบสูง แผดจี๊ดดุดัน",
+        idleRpm: 850,
+        redlineRpm: 7200,
+        maxRpm: 7800,
+        firingOrders: 2.0,
+        sub25Gain: 0.34,
+        sub50Gain: 0.40,
+        fundGain: 0.66,
+        h2Gain: 0.45,
+        h3Gain: 0.34,
+        rumbleDepth: 0.16,
+        rumbleRatio: 0.50,
+        drive: 3.5,
+        filterBase: 270,
+        filterRpm: 0.34,
+        filterLoad: 2300,
+        raspGain: 0.27,
+        forcedInduction: "turbo",
+        turboGain: 0.66,
+        popsGain: 0.86,
+        vtecRpm: 5200,
+        accent: "#e11d48",
+        bodyStyle: "HATCHBACK",
+        futuristic: false,
+        defaultDynamics: { subBass: 90, aggression: 74, tone: 78, turbo: 72, pops: 84 }
+      },
+      {
+        id: "taycan",
+        name: "Porsche Taycan",
+        tag: "Electric Sport",
+        sub: "สปอร์ตไฟฟ้าสังเคราะห์ล้ำอนาคต เบสสังเคราะห์แน่น",
+        idleRpm: 600,
+        redlineRpm: 11500,
+        maxRpm: 12200,
+        firingOrders: 1.5,
+        sub25Gain: 0.42,
+        sub50Gain: 0.44,
+        fundGain: 0.54,
+        h2Gain: 0.44,
+        h3Gain: 0.28,
+        rumbleDepth: 0.0,
+        rumbleRatio: 1.0,
+        drive: 1.45,
+        filterBase: 480,
+        filterRpm: 0.48,
+        filterLoad: 2400,
+        raspGain: 0.08,
+        forcedInduction: "none",
+        turboGain: 0.0,
+        popsGain: 0.0,
+        vtecRpm: 0,
+        accent: "#00e5ff",
+        bodyStyle: "EV_FASTBACK",
+        futuristic: true,
+        defaultDynamics: { subBass: 105, aggression: 45, tone: 82, turbo: 0, pops: 0 }
+      }
+    ];
+
+    // =========================================================================
+    // 1B. ANIMATED SVG CAR MODELS (8 SIDE-PROFILE BODY STYLES, ZERO EXTERNAL URLS)
+    // =========================================================================
+    const CAR_BODY_SHAPES = {
+      MUSCLE_COUPE: {
+        label: "MUSCLE COUPE",
+        body: "M24 56 L22 44 L26 39 L52 36 L82 22 L134 21 L162 35 L210 38 L220 46 L220 56 L202 58 L198 58 A15 15 0 0 0 168 58 L72 58 A15 15 0 0 0 42 58 Z",
+        glass: "M64 36 L86 25 L131 24 L154 36 Z",
+        trim: "M28 48 L214 48",
+        extra: "M22 39 L15 35 L26 36 Z", // rear lip spoiler
+        headlight: { x: 209, y: 40, w: 9, h: 4.5 },
+        taillight: { x: 22, y: 41, w: 7, h: 5 },
+        exhaust: { x: 20, y: 55 },
+        rwX: 57, fwX: 183, wY: 57, wR: 12.5
+      },
+      SUPERCAR: {
+        label: "SUPERCAR",
+        body: "M20 56 L22 44 L36 37 L66 34 L94 22 L144 23 L172 36 L216 42 L224 49 L222 57 L200 58 A15 15 0 0 0 170 58 L74 58 A15 15 0 0 0 44 58 Z",
+        glass: "M80 35 L98 25 L141 26 L163 36 Z",
+        trim: "M108 46 L148 44 L144 52 L110 52 Z", // side intake
+        extra: "M26 37 L22 29 L38 30 L36 37 Z", // rear wing
+        headlight: { x: 206, y: 42, w: 12, h: 3.8 },
+        taillight: { x: 21, y: 43, w: 8, h: 4 },
+        exhaust: { x: 18, y: 54 },
+        rwX: 59, fwX: 185, wY: 57, wR: 12.5
+      },
+      JDM_COUPE: {
+        label: "JDM COUPE",
+        body: "M24 56 L24 43 L34 38 L58 36 L86 22 L138 22 L166 36 L212 40 L220 48 L218 57 L199 58 A15 15 0 0 0 169 58 L73 58 A15 15 0 0 0 43 58 Z",
+        glass: "M68 36 L90 25 L135 25 L158 36 Z",
+        trim: "M34 49 L210 49",
+        extra: "M28 38 L24 27 L44 28 L42 37 Z", // iconic GT wing
+        headlight: { x: 207, y: 41, w: 10, h: 4.5 },
+        taillight: { x: 24, y: 42, w: 7, h: 5 },
+        exhaust: { x: 22, y: 55 },
+        rwX: 58, fwX: 184, wY: 57, wR: 12.5
+      },
+      SEDAN: {
+        label: "SEDAN",
+        body: "M24 56 L24 41 L32 36 L60 35 L82 20 L146 20 L170 35 L210 38 L218 46 L218 56 L199 57 A14.5 14.5 0 0 0 170 57 L74 57 A14.5 14.5 0 0 0 45 57 Z",
+        glass: "M67 35 L86 23 L143 23 L162 35 Z",
+        trim: "M32 47 L212 47",
+        extra: "M114 23 L114 35", // B-pillar
+        headlight: { x: 207, y: 40, w: 9, h: 4.5 },
+        taillight: { x: 24, y: 40, w: 7, h: 5.5 },
+        exhaust: { x: 22, y: 55 },
+        rwX: 59.5, fwX: 184.5, wY: 57, wR: 12
+      },
+      HATCHBACK: {
+        label: "HATCHBACK",
+        body: "M34 56 L32 40 L42 22 L138 21 L166 36 L204 40 L212 47 L211 56 L194 57 A14 14 0 0 0 166 57 L78 57 A14 14 0 0 0 50 57 Z",
+        glass: "M46 36 L52 24 L134 24 L158 36 Z",
+        trim: "M38 47 L206 47",
+        extra: "M39 22 L31 20 L42 25 Z", // roof hatch spoiler
+        headlight: { x: 200, y: 41, w: 9, h: 4.8 },
+        taillight: { x: 33, y: 38, w: 6, h: 7 },
+        exhaust: { x: 31, y: 55 },
+        rwX: 64, fwX: 180, wY: 57, wR: 12
+      },
+      PICKUP: {
+        label: "PICKUP",
+        body: "M20 53 L20 35 L96 35 L100 17 L154 17 L172 34 L214 36 L221 44 L220 54 L200 55 A16 16 0 0 0 168 55 L74 55 A16 16 0 0 0 42 55 Z",
+        glass: "M104 33 L106 20 L150 20 L165 34 Z",
+        trim: "M24 44 L214 44",
+        extra: "M20 35 L96 35 L96 38 L20 38 Z", // bed rail
+        headlight: { x: 209, y: 38, w: 9, h: 5.5 },
+        taillight: { x: 20, y: 38, w: 5.5, h: 7.5 },
+        exhaust: { x: 18, y: 52 },
+        rwX: 58, fwX: 184, wY: 55, wR: 13.5
+      },
+      SUV: {
+        label: "SUV",
+        body: "M24 54 L24 34 L34 18 L152 17 L174 34 L212 37 L219 45 L218 54 L199 55 A15.5 15.5 0 0 0 168 55 L74 55 A15.5 15.5 0 0 0 43 55 Z",
+        glass: "M38 33 L44 21 L148 20 L166 34 Z",
+        trim: "M30 45 L212 45",
+        extra: "M42 16 L146 15 L146 17.5 L42 18 Z", // roof rack rail
+        headlight: { x: 207, y: 39, w: 9, h: 5 },
+        taillight: { x: 24, y: 36, w: 6, h: 7 },
+        exhaust: { x: 22, y: 53 },
+        rwX: 58.5, fwX: 183.5, wY: 55.5, wR: 13
+      },
+      EV_FASTBACK: {
+        label: "EV FASTBACK",
+        body: "M22 56 L24 43 L44 35 L84 20 L144 20 L176 34 L214 40 L222 48 L220 56 L200 58 A15 15 0 0 0 170 58 L74 58 A15 15 0 0 0 44 58 Z",
+        glass: "M58 35 L88 23 L141 23 L168 35 Z",
+        trim: "M34 49 L212 48",
+        extra: "M24 43 L44 43", // sleek EV rear lightbar
+        headlight: { x: 206, y: 41, w: 12, h: 3.6 },
+        taillight: { x: 23, y: 42, w: 9, h: 3.8 },
+        exhaust: { x: 20, y: 55 },
+        rwX: 59, fwX: 185, wY: 57, wR: 12.5
+      }
+    };
+
+    function getBodyShape(bodyStyle) {
+      return CAR_BODY_SHAPES[bodyStyle] || CAR_BODY_SHAPES.SEDAN;
+    }
+
+    function buildAlloyWheelMarkup(cx, cy, r, spokeGroupId) {
+      const innerR = (r * 0.62).toFixed(1);
+      const hubR = (r * 0.24).toFixed(1);
+      const spokes = [];
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 72 * Math.PI) / 180;
+        const x2 = (cx + Math.cos(a) * (r * 0.58)).toFixed(1);
+        const y2 = (cy + Math.sin(a) * (r * 0.58)).toFixed(1);
+        spokes.push(`<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round"/>`);
+      }
+      const gAttr = spokeGroupId ? ` id="${spokeGroupId}"` : "";
+      return `
+        <g>
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="#11151f" stroke="#2d3748" stroke-width="1.4"/>
+          <circle cx="${cx}" cy="${cy}" r="${innerR}" fill="#1f2937" stroke="#94a3b8" stroke-width="1.2"/>
+          <g${gAttr}>
+            ${spokes.join("")}
+            <circle cx="${cx}" cy="${cy}" r="${hubR}" fill="#e2e8f0"/>
+          </g>
+        </g>
+      `;
+    }
+
+    function renderMiniCarSvg(bodyStyle, accentColor) {
+      const s = getBodyShape(bodyStyle);
+      const accent = accentColor || "#00e5ff";
+      return `
+        <svg viewBox="0 0 240 80" aria-hidden="true">
+          <line x1="14" y1="70" x2="226" y2="70" stroke="rgba(148,163,184,0.22)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="${s.body}" fill="#222b3e" stroke="${accent}" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="${s.glass}" fill="#0f172a" stroke="rgba(226,232,240,0.45)" stroke-width="1.2"/>
+          <path d="${s.trim}" fill="none" stroke="${accent}" stroke-width="1.4" stroke-opacity="0.65"/>
+          <path d="${s.extra}" fill="${accent}" stroke="${accent}" stroke-width="1.2" fill-opacity="0.75"/>
+          <rect x="${s.headlight.x}" y="${s.headlight.y}" width="${s.headlight.w}" height="${s.headlight.h}" rx="1.6" fill="#e0f2fe"/>
+          <rect x="${s.taillight.x}" y="${s.taillight.y}" width="${s.taillight.w}" height="${s.taillight.h}" rx="1.5" fill="#ff2e3b"/>
+          <circle cx="${s.rwX}" cy="${s.wY}" r="${s.wR}" fill="#0b0e14" stroke="#64748b" stroke-width="2"/>
+          <circle cx="${s.rwX}" cy="${s.wY}" r="${(s.wR * 0.48).toFixed(1)}" fill="#cbd5e1"/>
+          <circle cx="${s.fwX}" cy="${s.wY}" r="${s.wR}" fill="#0b0e14" stroke="#64748b" stroke-width="2"/>
+          <circle cx="${s.fwX}" cy="${s.wY}" r="${(s.wR * 0.48).toFixed(1)}" fill="#cbd5e1"/>
+        </svg>
+      `;
+    }
+
+    let stageRefs = null;
+    let mountedStageKey = "";
+
+    function mountLiveCarStage(bodyStyle, accentColor, carTitle) {
+      const s = getBodyShape(bodyStyle);
+      const accent = accentColor || "#ff4d2e";
+      const key = `${bodyStyle}|${accent}`;
+      const stageCarNameEl = document.getElementById("stageCarName");
+      const stageBodyPillEl = document.getElementById("stageBodyPill");
+      const stagePanelEl = document.getElementById("carStagePanel");
+      if (stageCarNameEl) stageCarNameEl.textContent = carTitle;
+      if (stageBodyPillEl) stageBodyPillEl.textContent = s.label;
+      if (stagePanelEl) {
+        stagePanelEl.style.background = `radial-gradient(ellipse at 50% 90%, ${accent}26 0%, #0d111a 64%, #090b10 100%)`;
+      }
+      if (key === mountedStageKey && stageRefs) return;
+      mountedStageKey = key;
+
+      const wrap = document.getElementById("liveCarStage");
+      if (!wrap) return;
+      const hx = s.headlight.x + s.headlight.w;
+      const hy = s.headlight.y + s.headlight.h * 0.5;
+      const tx = s.taillight.x;
+      const ty = s.taillight.y + s.taillight.h * 0.5;
+      const ex = s.exhaust.x;
+      const ey = s.exhaust.y;
+
+      wrap.innerHTML = `
+        <svg class="car-stage-svg" viewBox="0 0 260 84" aria-hidden="true">
+          <defs>
+            <linearGradient id="stageHeadBeamGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stop-color="#e0f7ff" stop-opacity="0.72"/>
+              <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="stageBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#2c374f"/>
+              <stop offset="52%" stop-color="#1b2334"/>
+              <stop offset="100%" stop-color="#101520"/>
+            </linearGradient>
+            <linearGradient id="stageFlameGrad" x1="100%" y1="50%" x2="0%" y2="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="32%" stop-color="#fde047"/>
+              <stop offset="70%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Road surface & animated lane speed dashes -->
+          <line x1="6" y1="71" x2="254" y2="71" stroke="#263147" stroke-width="2" stroke-linecap="round"/>
+          <line id="stageRoadLines" x1="6" y1="76" x2="254" y2="76" stroke="${accent}" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="14 16" stroke-linecap="round"/>
+
+          <!-- Underglow shadow -->
+          <ellipse cx="122" cy="70" rx="92" ry="4.5" fill="${accent}" fill-opacity="0.18"/>
+
+          <!-- Moving chassis group -->
+          <g id="stageCarBody">
+            <!-- Exhaust flame burst (on shifts & pops) -->
+            <g id="stageExhaustFlame" opacity="0" transform="translate(${ex}, ${ey})">
+              <path d="M2 0 Q-14 -7 -32 0 Q-14 7 2 0 Z" fill="url(#stageFlameGrad)"/>
+              <path d="M2 0 Q-8 -3.5 -18 0 Q-8 3.5 2 0 Z" fill="#fef08a"/>
+            </g>
+
+            <!-- Headlight beam cone (glows when Engine ON) -->
+            <polygon id="stageHeadlightBeam" points="${hx},${hy - 2} 258,${hy - 13} 258,${hy + 17} ${hx},${hy + 3}" fill="url(#stageHeadBeamGrad)" opacity="0"/>
+
+            <!-- Taillight glow halo -->
+            <ellipse id="stageTaillightGlow" cx="${tx + 1}" cy="${ty}" rx="12" ry="7" fill="#ff2e3b" opacity="0"/>
+
+            <!-- Main car body -->
+            <path d="${s.body}" fill="url(#stageBodyGrad)" stroke="${accent}" stroke-width="2" stroke-linejoin="round"/>
+            <path d="${s.glass}" fill="#0c1322" stroke="rgba(226,232,240,0.45)" stroke-width="1.2"/>
+            <path d="${s.trim}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-opacity="0.72"/>
+            <path d="${s.extra}" fill="${accent}" stroke="${accent}" stroke-width="1.3" fill-opacity="0.8"/>
+
+            <!-- Exhaust tip -->
+            <rect x="${ex - 2}" y="${ey - 2}" width="6" height="4" rx="1.5" fill="#94a3b8"/>
+
+            <!-- Headlight & Taillight lenses -->
+            <rect id="stageHeadlightLens" x="${s.headlight.x}" y="${s.headlight.y}" width="${s.headlight.w}" height="${s.headlight.h}" rx="1.6" fill="#64748b"/>
+            <rect id="stageTaillightLens" x="${s.taillight.x}" y="${s.taillight.y}" width="${s.taillight.w}" height="${s.taillight.h}" rx="1.5" fill="#7f1d1d"/>
+          </g>
+
+          <!-- Spinning alloy wheels synced to state.speedKmh -->
+          ${buildAlloyWheelMarkup(s.rwX, s.wY, s.wR, "stageWheelRear")}
+          ${buildAlloyWheelMarkup(s.fwX, s.wY, s.wR, "stageWheelFront")}
+        </svg>
+      `;
+
+      stageRefs = {
+        shape: s,
+        roadLines: document.getElementById("stageRoadLines"),
+        carBody: document.getElementById("stageCarBody"),
+        wheelRear: document.getElementById("stageWheelRear"),
+        wheelFront: document.getElementById("stageWheelFront"),
+        headBeam: document.getElementById("stageHeadlightBeam"),
+        headLens: document.getElementById("stageHeadlightLens"),
+        tailGlow: document.getElementById("stageTaillightGlow"),
+        tailLens: document.getElementById("stageTaillightLens"),
+        flame: document.getElementById("stageExhaustFlame"),
+        statusLabel: document.getElementById("stageStatusLabel")
+      };
+    }
+
+    function updateLiveCarStage(dt) {
+      if (!stageRefs) return;
+      const s = stageRefs.shape;
+
+      // Wheel angular velocity synced to state.speedKmh and wheel circumference
+      const speedMs = state.speedKmh / 3.6;
+      const circ = Math.max(1.5, getWheelCircumferenceMeters());
+      const degPerSec = (speedMs / circ) * 360;
+      state.wheelAngle = (state.wheelAngle + degPerSec * dt) % 360;
+      state.roadOffset = (state.roadOffset + state.speedKmh * 1.9 * dt) % 30;
+
+      if (state.exhaustFlame > 0) {
+        state.exhaustFlame = Math.max(0, state.exhaustFlame - dt * 5.8);
+      }
+
+      if (stageRefs.wheelRear) {
+        stageRefs.wheelRear.setAttribute("transform", `rotate(${state.wheelAngle.toFixed(1)} ${s.rwX} ${s.wY})`);
+      }
+      if (stageRefs.wheelFront) {
+        stageRefs.wheelFront.setAttribute("transform", `rotate(${state.wheelAngle.toFixed(1)} ${s.fwX} ${s.wY})`);
+      }
+      if (stageRefs.roadLines) {
+        stageRefs.roadLines.setAttribute("stroke-dashoffset", state.roadOffset.toFixed(1));
+      }
+
+      // Subtle engine idle vibration + acceleration squat / brake dive
+      const vib = state.running ? Math.sin(performance.now() * 0.045) * (0.28 + state.throttle * 0.45) : 0;
+      const pitch = state.brakePressed ? 1.1 : (state.throttle > 0.15 && state.gear > 0 ? -1.1 * state.throttle : 0);
+      if (stageRefs.carBody) {
+        stageRefs.carBody.setAttribute("transform", `translate(0, ${vib.toFixed(2)}) rotate(${pitch.toFixed(2)} 122 56)`);
+      }
+
+      // Glowing headlights & taillights when Engine ON
+      const headOn = state.running ? 1 : 0;
+      if (stageRefs.headBeam) stageRefs.headBeam.setAttribute("opacity", headOn ? "0.95" : "0");
+      if (stageRefs.headLens) stageRefs.headLens.setAttribute("fill", headOn ? "#f0f9ff" : "#475569");
+
+      const tailOpacity = !state.running ? 0 : (state.brakePressed ? 0.92 : 0.42);
+      if (stageRefs.tailGlow) stageRefs.tailGlow.setAttribute("opacity", tailOpacity.toFixed(2));
+      if (stageRefs.tailLens) {
+        stageRefs.tailLens.setAttribute("fill", !state.running ? "#6b1d24" : (state.brakePressed ? "#ff4d5a" : "#ef4444"));
+      }
+
+      // Exhaust flame burst on shifts / pops
+      if (stageRefs.flame) {
+        const f = state.exhaustFlame;
+        if (f > 0.02 && !getCurrentProfile().futuristic) {
+          const sx = 0.55 + f * (0.85 + Math.random() * 0.45);
+          const sy = 0.55 + f * 0.65;
+          stageRefs.flame.setAttribute("opacity", Math.min(1, f * 1.4).toFixed(2));
+          stageRefs.flame.setAttribute("transform", `translate(${s.exhaust.x}, ${s.exhaust.y}) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`);
+        } else {
+          stageRefs.flame.setAttribute("opacity", "0");
+        }
+      }
+
+      if (stageRefs.statusLabel) {
+        const spd = Math.round(state.speedKmh);
+        const tag = !state.running ? "STANDBY" : (state.exhaustFlame > 0.15 ? "BACKFIRE!" : (state.brakePressed ? "BRAKING" : (spd > 2 ? "DRIVING" : "IDLE")));
+        stageRefs.statusLabel.textContent = `${tag} · ${spd} km/h`;
+        stageRefs.statusLabel.style.color = state.exhaustFlame > 0.15 ? "#f97316" : (state.running ? "#22c55e" : "#8b95aa");
+      }
+    }
+
+    function refreshLiveCarStageHeader() {
+      const p = getCurrentProfile();
+      const selectedVeh = state.selectedVehicleId
+        ? REAL_VEHICLES.find((v) => v.id === state.selectedVehicleId)
+        : null;
+      const bodyStyle = state.stageBodyStyle || (selectedVeh ? selectedVeh.bodyStyle : p.bodyStyle);
+      const title = selectedVeh ? `${p.name} · ${selectedVeh.make} ${selectedVeh.model}` : p.name;
+      mountLiveCarStage(bodyStyle, p.accent, title);
+    }
+
+    // =========================================================================
+    // 2. REAL-WORLD VEHICLE DATABASE (58 CARS, 1990s–2026)
+    // =========================================================================
+    function makeShiftRpms(gearCount, redline) {
+      if (gearCount <= 1) return [];
+      const arr = [];
+      for (let i = 0; i < gearCount - 1; i++) {
+        const frac = 0.86 + (i / Math.max(1, gearCount - 2)) * 0.06;
+        arr.push(Math.round((redline * Math.min(0.95, frac)) / 100) * 100);
+      }
+      return arr;
+    }
+
+    const DEFAULT_GEAR_RATIOS_BY_COUNT = {
+      1: [1.65],
+      4: [2.85, 1.58, 1.00, 0.70],
+      5: [3.55, 1.95, 1.32, 0.98, 0.78],
+      6: [3.36, 2.12, 1.48, 1.15, 0.94, 0.78],
+      7: [3.92, 2.48, 1.75, 1.32, 1.02, 0.84, 0.69],
+      8: [4.55, 2.95, 2.02, 1.52, 1.22, 1.00, 0.82, 0.67]
+    };
+
+    const REAL_VEHICLES = [
+      // --- CLASSIC / OLD (1990s–2012) ---
+      { id: "ae101", make: "Toyota", model: "Corolla AE101", years: "1992–1997", cat: "CLASSIC", trans: "MT", tag: "5MT 1.6L", bodyStyle: "SEDAN", gears: 5, ratios: [3.54, 1.90, 1.31, 0.97, 0.81], finalDrive: 4.06, idle: 780, redline: 6400, wheel: 14, inertia: 0.45, sens: 1.05 },
+      { id: "altis_01", make: "Toyota", model: "Corolla Altis (หน้าหมู)", years: "2001–2007", cat: "CLASSIC", trans: "AT", tag: "4AT 1.6/1.8", bodyStyle: "SEDAN", gears: 4, ratios: [2.85, 1.55, 1.00, 0.70], finalDrive: 4.12, idle: 750, redline: 6200, wheel: 15, inertia: 0.55, sens: 0.95 },
+      { id: "vios_g1_at", make: "Toyota", model: "Vios Gen1 / Gen2", years: "2003–2012", cat: "CLASSIC", trans: "AT", tag: "4AT 1.5L", bodyStyle: "SEDAN", gears: 4, ratios: [2.85, 1.55, 1.00, 0.70], finalDrive: 4.24, idle: 750, redline: 6300, wheel: 15, inertia: 0.50, sens: 1.00 },
+      { id: "vios_g1_mt", make: "Toyota", model: "Vios Gen1 / Gen2", years: "2003–2012", cat: "CLASSIC", trans: "MT", tag: "5MT 1.5L", bodyStyle: "SEDAN", gears: 5, ratios: [3.55, 1.90, 1.31, 0.97, 0.81], finalDrive: 4.06, idle: 750, redline: 6400, wheel: 15, inertia: 0.42, sens: 1.10 },
+      { id: "vigo_mt", make: "Toyota", model: "Hilux Vigo 2.5/3.0", years: "2004–2014", cat: "CLASSIC", trans: "MT", tag: "5MT Diesel", bodyStyle: "PICKUP", gears: 5, ratios: [4.31, 2.33, 1.44, 1.00, 0.84], finalDrive: 3.58, idle: 700, redline: 4600, wheel: 16, inertia: 0.78, sens: 0.90 },
+      { id: "vigo_at", make: "Toyota", model: "Hilux Vigo 3.0", years: "2005–2014", cat: "CLASSIC", trans: "AT", tag: "5AT Diesel", bodyStyle: "PICKUP", gears: 5, ratios: [3.52, 2.04, 1.40, 1.00, 0.72], finalDrive: 3.58, idle: 700, redline: 4500, wheel: 16, inertia: 0.80, sens: 0.90 },
+      { id: "camry_acv", make: "Toyota", model: "Camry ACV30 / ACV40", years: "2002–2011", cat: "CLASSIC", trans: "AT", tag: "5AT 2.4L", bodyStyle: "SEDAN", gears: 5, ratios: [3.94, 2.19, 1.41, 1.02, 0.71], finalDrive: 3.39, idle: 700, redline: 6200, wheel: 16, inertia: 0.62, sens: 0.95 },
+      { id: "civic_eg_ek", make: "Honda", model: "Civic EG / EK (ตาโต)", years: "1992–2000", cat: "CLASSIC", trans: "MT", tag: "5MT VTEC", bodyStyle: "HATCHBACK", gears: 5, ratios: [3.25, 1.90, 1.25, 0.91, 0.75], finalDrive: 4.25, idle: 820, redline: 7400, wheel: 15, inertia: 0.35, sens: 1.15 },
+      { id: "civic_fd_at", make: "Honda", model: "Civic FD (นางฟ้า)", years: "2006–2011", cat: "CLASSIC", trans: "AT", tag: "5AT 1.8/2.0", bodyStyle: "SEDAN", gears: 5, ratios: [2.67, 1.53, 1.02, 0.72, 0.53], finalDrive: 4.44, idle: 760, redline: 6800, wheel: 16, inertia: 0.46, sens: 1.05 },
+      { id: "civic_fd_mt", make: "Honda", model: "Civic FD", years: "2006–2011", cat: "CLASSIC", trans: "MT", tag: "5MT 1.8L", bodyStyle: "SEDAN", gears: 5, ratios: [3.14, 1.87, 1.30, 0.97, 0.76], finalDrive: 4.29, idle: 780, redline: 6900, wheel: 16, inertia: 0.40, sens: 1.12 },
+      { id: "accord_g7", make: "Honda", model: "Accord G7 / G8", years: "2003–2012", cat: "CLASSIC", trans: "AT", tag: "5AT 2.4L", bodyStyle: "SEDAN", gears: 5, ratios: [2.65, 1.52, 1.04, 0.74, 0.56], finalDrive: 4.44, idle: 720, redline: 6800, wheel: 17, inertia: 0.58, sens: 1.00 },
+      { id: "jazz_gd_ge", make: "Honda", model: "Jazz GD / GE", years: "2003–2013", cat: "CLASSIC", trans: "AT", tag: "5AT 1.5L", bodyStyle: "HATCHBACK", gears: 5, ratios: [2.99, 1.68, 1.07, 0.76, 0.55], finalDrive: 4.56, idle: 750, redline: 6600, wheel: 15, inertia: 0.45, sens: 1.05 },
+      { id: "dmax_old_mt", make: "Isuzu", model: "D-Max (ตัวเก่า)", years: "2002–2011", cat: "CLASSIC", trans: "MT", tag: "5MT Diesel", bodyStyle: "PICKUP", gears: 5, ratios: [4.12, 2.25, 1.48, 1.00, 0.83], finalDrive: 3.73, idle: 700, redline: 4500, wheel: 16, inertia: 0.80, sens: 0.90 },
+      { id: "dmax_old_at", make: "Isuzu", model: "D-Max (ตัวเก่า)", years: "2002–2011", cat: "CLASSIC", trans: "AT", tag: "4AT Diesel", bodyStyle: "PICKUP", gears: 4, ratios: [2.80, 1.53, 1.00, 0.75], finalDrive: 3.73, idle: 700, redline: 4400, wheel: 16, inertia: 0.82, sens: 0.88 },
+      { id: "lancer_ex", make: "Mitsubishi", model: "Lancer EX", years: "2009–2016", cat: "CLASSIC", trans: "AT", tag: "6-Step CVT", bodyStyle: "SEDAN", gears: 6, ratios: [3.20, 2.08, 1.48, 1.12, 0.88, 0.70], finalDrive: 3.90, idle: 750, redline: 6500, wheel: 16, inertia: 0.52, sens: 1.00 },
+      { id: "triton_old", make: "Mitsubishi", model: "Triton (ตัวเก่า)", years: "2006–2014", cat: "CLASSIC", trans: "MT", tag: "5MT Diesel", bodyStyle: "PICKUP", gears: 5, ratios: [4.31, 2.33, 1.44, 1.00, 0.79], finalDrive: 3.91, idle: 720, redline: 4500, wheel: 16, inertia: 0.76, sens: 0.92 },
+      { id: "sunny_neo", make: "Nissan", model: "Sunny Neo", years: "2000–2006", cat: "CLASSIC", trans: "AT", tag: "4AT 1.6/1.8", bodyStyle: "SEDAN", gears: 4, ratios: [2.86, 1.54, 1.00, 0.70], finalDrive: 4.07, idle: 740, redline: 6200, wheel: 15, inertia: 0.58, sens: 0.95 },
+      { id: "cefiro_a32", make: "Nissan", model: "Cefiro A32 / A33", years: "1995–2003", cat: "CLASSIC", trans: "AT", tag: "4AT V6", bodyStyle: "SEDAN", gears: 4, ratios: [2.79, 1.55, 1.00, 0.69], finalDrive: 3.82, idle: 700, redline: 6500, wheel: 16, inertia: 0.65, sens: 0.95 },
+      { id: "mazda3_bk", make: "Mazda", model: "Mazda 3 BK / BL", years: "2004–2013", cat: "CLASSIC", trans: "AT", tag: "4AT 1.6/2.0", bodyStyle: "SEDAN", gears: 4, ratios: [2.82, 1.50, 1.00, 0.73], finalDrive: 4.15, idle: 750, redline: 6500, wheel: 16, inertia: 0.50, sens: 1.02 },
+      { id: "ranger_t6", make: "Ford", model: "Ranger T6", years: "2012–2015", cat: "CLASSIC", trans: "MT", tag: "6MT Diesel", bodyStyle: "PICKUP", gears: 6, ratios: [4.88, 2.53, 1.54, 1.15, 1.00, 0.78], finalDrive: 3.55, idle: 720, redline: 4600, wheel: 17, inertia: 0.78, sens: 0.95 },
+
+      // --- CLASSIC KOREAN KIA SMALL CARS IMPORTED TO THAILAND (5-SPEED MT) ---
+      { id: "kia_rio_g1_mt", make: "Kia", model: "Rio Gen 1–2", years: "2000–2011", cat: "CLASSIC", trans: "MT", tag: "5MT 1.4/1.5L", bodyStyle: "SEDAN", keywords: "kia เกีย เกาหลี korean 5mt sedan ริโอ้", gears: 5, ratios: [3.61, 1.95, 1.29, 0.94, 0.77], finalDrive: 4.06, idle: 760, redline: 6300, wheel: 14, inertia: 0.42, sens: 1.05 },
+      { id: "kia_sephia_mt", make: "Kia", model: "Sephia / Spectra", years: "1995–2004", cat: "CLASSIC", trans: "MT", tag: "5MT 1.5/1.6L", bodyStyle: "SEDAN", keywords: "kia เกีย เกาหลี korean 5mt sedan เซเฟีย สเปคตร้า", gears: 5, ratios: [3.42, 1.84, 1.29, 0.97, 0.78], finalDrive: 4.11, idle: 780, redline: 6200, wheel: 14, inertia: 0.46, sens: 1.02 },
+      { id: "kia_pride_mt", make: "Kia", model: "Pride / Avella", years: "1992–2000", cat: "CLASSIC", trans: "MT", tag: "5MT 1.3L", bodyStyle: "HATCHBACK", keywords: "kia เกีย เกาหลี korean 5mt hatchback ไพรด์ อเวลล่า", gears: 5, ratios: [3.45, 1.94, 1.28, 0.94, 0.76], finalDrive: 4.10, idle: 800, redline: 6000, wheel: 13, inertia: 0.36, sens: 1.08 },
+      { id: "kia_picanto_mt", make: "Kia", model: "Picanto", years: "2004–2011", cat: "CLASSIC", trans: "MT", tag: "5MT 1.1L", bodyStyle: "HATCHBACK", keywords: "kia เกีย เกาหลี korean 5mt hatchback พิแคนโต้", gears: 5, ratios: [3.54, 1.89, 1.28, 0.94, 0.77], finalDrive: 4.24, idle: 800, redline: 6400, wheel: 14, inertia: 0.34, sens: 1.10 },
+      { id: "kia_cerato_mt", make: "Kia", model: "Cerato / Forte", years: "2004–2012", cat: "CLASSIC", trans: "MT", tag: "5MT 1.6L", bodyStyle: "SEDAN", keywords: "kia เกีย เกาหลี korean 5mt sedan เซราโต้ ฟอร์เต้", gears: 5, ratios: [3.62, 1.95, 1.37, 1.03, 0.84], finalDrive: 4.06, idle: 750, redline: 6500, wheel: 15, inertia: 0.44, sens: 1.06 },
+
+      // --- MODERN (2015–2026) ---
+      { id: "yaris_ativ", make: "Toyota", model: "Yaris / Yaris Ativ", years: "2017–2026", cat: "MODERN", trans: "AT", tag: "7-Step CVT", bodyStyle: "SEDAN", gears: 7, ratios: [3.65, 2.35, 1.68, 1.28, 1.00, 0.80, 0.65], finalDrive: 4.10, idle: 720, redline: 6200, wheel: 16, inertia: 0.48, sens: 1.05 },
+      { id: "corolla_cross", make: "Toyota", model: "Corolla Cross Hybrid", years: "2020–2026", cat: "MODERN", trans: "AT", tag: "e-CVT 6-Step", bodyStyle: "SUV", gears: 6, ratios: [3.30, 2.10, 1.48, 1.12, 0.88, 0.72], finalDrive: 3.60, idle: 680, redline: 6000, wheel: 18, inertia: 0.52, sens: 1.00 },
+      { id: "revo_mt", make: "Toyota", model: "Hilux Revo 2.4/2.8", years: "2015–2026", cat: "MODERN", trans: "MT", tag: "6MT Diesel", bodyStyle: "PICKUP", gears: 6, ratios: [4.78, 2.42, 1.44, 1.00, 0.83, 0.68], finalDrive: 3.58, idle: 700, redline: 4600, wheel: 17, inertia: 0.76, sens: 0.95 },
+      { id: "revo_at", make: "Toyota", model: "Hilux Revo 2.4/2.8", years: "2015–2026", cat: "MODERN", trans: "AT", tag: "6AT Diesel", bodyStyle: "PICKUP", gears: 6, ratios: [3.60, 2.09, 1.49, 1.00, 0.69, 0.58], finalDrive: 3.91, idle: 700, redline: 4600, wheel: 18, inertia: 0.74, sens: 0.98 },
+      { id: "fortuner", make: "Toyota", model: "Fortuner / Legender", years: "2015–2026", cat: "MODERN", trans: "AT", tag: "6AT 2.8D", bodyStyle: "SUV", gears: 6, ratios: [3.60, 2.09, 1.49, 1.00, 0.69, 0.58], finalDrive: 3.91, idle: 700, redline: 4600, wheel: 20, inertia: 0.78, sens: 0.95 },
+      { id: "camry_8at", make: "Toyota", model: "Camry 2.5", years: "2019–2026", cat: "MODERN", trans: "AT", tag: "8AT 2.5L", bodyStyle: "SEDAN", gears: 8, ratios: [4.55, 2.95, 2.02, 1.52, 1.22, 1.00, 0.82, 0.67], finalDrive: 3.18, idle: 680, redline: 6600, wheel: 18, inertia: 0.55, sens: 1.02 },
+      { id: "city_turbo", make: "Honda", model: "City Turbo 1.0", years: "2020–2026", cat: "MODERN", trans: "AT", tag: "7-Step CVT", bodyStyle: "SEDAN", gears: 7, ratios: [3.70, 2.40, 1.72, 1.30, 1.02, 0.82, 0.66], finalDrive: 4.10, idle: 750, redline: 6400, wheel: 16, inertia: 0.44, sens: 1.12 },
+      { id: "civic_fc_fe", make: "Honda", model: "Civic FC / FE 1.5 Turbo", years: "2016–2026", cat: "MODERN", trans: "AT", tag: "7-Step CVT", bodyStyle: "SEDAN", gears: 7, ratios: [3.65, 2.38, 1.70, 1.28, 1.00, 0.81, 0.65], finalDrive: 3.95, idle: 750, redline: 6600, wheel: 17, inertia: 0.42, sens: 1.15 },
+      { id: "civic_fl5", make: "Honda", model: "Civic Type R FL5", years: "2023–2026", cat: "MODERN", trans: "MT", tag: "6MT 2.0T", bodyStyle: "HATCHBACK", gears: 6, ratios: [3.62, 2.11, 1.53, 1.12, 0.91, 0.73], finalDrive: 3.84, idle: 820, redline: 7200, wheel: 19, inertia: 0.30, sens: 1.28 },
+      { id: "hrv_ehev", make: "Honda", model: "HR-V e:HEV", years: "2022–2026", cat: "MODERN", trans: "AT", tag: "e-CVT 6-Step", bodyStyle: "SUV", gears: 6, ratios: [3.35, 2.12, 1.48, 1.12, 0.88, 0.70], finalDrive: 3.70, idle: 700, redline: 6200, wheel: 18, inertia: 0.48, sens: 1.05 },
+      { id: "dmax_new_mt", make: "Isuzu", model: "D-Max (ตัวใหม่) 1.9/3.0", years: "2020–2026", cat: "MODERN", trans: "MT", tag: "6MT Diesel", bodyStyle: "PICKUP", gears: 6, ratios: [4.94, 2.43, 1.43, 1.00, 0.75, 0.63], finalDrive: 3.73, idle: 700, redline: 4500, wheel: 18, inertia: 0.74, sens: 0.96 },
+      { id: "dmax_new_at", make: "Isuzu", model: "D-Max (ตัวใหม่) 1.9/3.0", years: "2020–2026", cat: "MODERN", trans: "AT", tag: "6AT Diesel", bodyStyle: "PICKUP", gears: 6, ratios: [3.60, 2.09, 1.49, 1.00, 0.69, 0.58], finalDrive: 3.73, idle: 700, redline: 4500, wheel: 18, inertia: 0.75, sens: 0.98 },
+      { id: "mux_new", make: "Isuzu", model: "MU-X 3.0", years: "2021–2026", cat: "MODERN", trans: "AT", tag: "6AT Diesel", bodyStyle: "SUV", gears: 6, ratios: [3.60, 2.09, 1.49, 1.00, 0.69, 0.58], finalDrive: 3.73, idle: 700, redline: 4500, wheel: 20, inertia: 0.78, sens: 0.95 },
+      { id: "mazda2", make: "Mazda", model: "Mazda 2 Skyactiv", years: "2015–2026", cat: "MODERN", trans: "AT", tag: "6AT Skyactiv", bodyStyle: "HATCHBACK", gears: 6, ratios: [3.53, 2.02, 1.35, 1.00, 0.74, 0.59], finalDrive: 4.10, idle: 740, redline: 6500, wheel: 16, inertia: 0.42, sens: 1.08 },
+      { id: "mazda3_new", make: "Mazda", model: "Mazda 3 Skyactiv 2.0", years: "2019–2026", cat: "MODERN", trans: "AT", tag: "6AT Skyactiv", bodyStyle: "HATCHBACK", gears: 6, ratios: [3.55, 2.02, 1.45, 1.00, 0.71, 0.60], finalDrive: 3.86, idle: 720, redline: 6600, wheel: 18, inertia: 0.45, sens: 1.10 },
+      { id: "cx5_new", make: "Mazda", model: "CX-5 Skyactiv", years: "2018–2026", cat: "MODERN", trans: "AT", tag: "6AT Skyactiv", bodyStyle: "SUV", gears: 6, ratios: [3.55, 2.02, 1.45, 1.00, 0.71, 0.60], finalDrive: 4.32, idle: 720, redline: 6500, wheel: 19, inertia: 0.54, sens: 1.05 },
+      { id: "xpander", make: "Mitsubishi", model: "Xpander / Cross", years: "2018–2026", cat: "MODERN", trans: "AT", tag: "4AT 1.5L", bodyStyle: "SUV", gears: 4, ratios: [2.88, 1.58, 1.00, 0.70], finalDrive: 4.38, idle: 750, redline: 6300, wheel: 17, inertia: 0.56, sens: 0.95 },
+      { id: "pajero_sport", make: "Mitsubishi", model: "Pajero Sport", years: "2016–2026", cat: "MODERN", trans: "AT", tag: "8AT 2.4D", bodyStyle: "SUV", gears: 8, ratios: [4.85, 2.84, 1.86, 1.44, 1.22, 1.00, 0.82, 0.67], finalDrive: 3.69, idle: 700, redline: 4600, wheel: 18, inertia: 0.74, sens: 0.98 },
+      { id: "triton_new", make: "Mitsubishi", model: "Triton Next-Gen", years: "2024–2026", cat: "MODERN", trans: "AT", tag: "6AT 2.4D", bodyStyle: "PICKUP", gears: 6, ratios: [3.60, 2.09, 1.49, 1.00, 0.69, 0.58], finalDrive: 3.91, idle: 700, redline: 4600, wheel: 18, inertia: 0.72, sens: 0.98 },
+      { id: "ranger_6at", make: "Ford", model: "Ranger Next-Gen 2.0T", years: "2022–2026", cat: "MODERN", trans: "AT", tag: "6AT Diesel", bodyStyle: "PICKUP", gears: 6, ratios: [4.17, 2.34, 1.52, 1.14, 0.87, 0.69], finalDrive: 3.55, idle: 700, redline: 4600, wheel: 18, inertia: 0.72, sens: 1.00 },
+      { id: "ranger_bi", make: "Ford", model: "Ranger / Everest Bi-Turbo", years: "2022–2026", cat: "MODERN", trans: "AT", tag: "8AT (10AT Map)", bodyStyle: "PICKUP", gears: 8, ratios: [4.69, 2.98, 2.15, 1.77, 1.52, 1.27, 1.00, 0.69], finalDrive: 3.73, idle: 700, redline: 4700, wheel: 20, inertia: 0.70, sens: 1.04 },
+      { id: "almera_t", make: "Nissan", model: "Almera 1.0 Turbo", years: "2020–2026", cat: "MODERN", trans: "AT", tag: "6-Step CVT", bodyStyle: "SEDAN", gears: 6, ratios: [3.40, 2.15, 1.50, 1.14, 0.88, 0.70], finalDrive: 3.95, idle: 750, redline: 6300, wheel: 16, inertia: 0.46, sens: 1.06 },
+      { id: "navara_7at", make: "Nissan", model: "Navara 2.3 Twin-Turbo", years: "2015–2026", cat: "MODERN", trans: "AT", tag: "7AT Diesel", bodyStyle: "PICKUP", gears: 7, ratios: [4.78, 3.07, 1.98, 1.37, 1.00, 0.87, 0.78], finalDrive: 3.36, idle: 700, redline: 4600, wheel: 18, inertia: 0.74, sens: 0.98 },
+      { id: "swift_mt", make: "Suzuki", model: "Swift 1.2", years: "2018–2026", cat: "MODERN", trans: "MT", tag: "5MT 1.2L", bodyStyle: "HATCHBACK", gears: 5, ratios: [3.55, 1.90, 1.28, 0.97, 0.76], finalDrive: 4.29, idle: 750, redline: 6300, wheel: 16, inertia: 0.38, sens: 1.12 },
+      { id: "swift_cvt", make: "Suzuki", model: "Swift 1.2", years: "2018–2026", cat: "MODERN", trans: "AT", tag: "6-Step CVT", bodyStyle: "HATCHBACK", gears: 6, ratios: [3.40, 2.12, 1.48, 1.12, 0.88, 0.70], finalDrive: 4.10, idle: 740, redline: 6200, wheel: 16, inertia: 0.44, sens: 1.05 },
+
+      // --- ELECTRIC VEHICLES (2020–2026) ---
+      { id: "byd_atto3", make: "BYD", model: "Atto 3", years: "2022–2026", cat: "EV", trans: "AT", tag: "EV 1-Speed", bodyStyle: "SUV", gears: 1, ratios: [1.65], finalDrive: 3.40, idle: 600, redline: 10500, wheel: 18, inertia: 0.25, sens: 1.25 },
+      { id: "byd_dolphin", make: "BYD", model: "Dolphin", years: "2023–2026", cat: "EV", trans: "AT", tag: "EV 1-Speed", bodyStyle: "HATCHBACK", gears: 1, ratios: [1.70], finalDrive: 3.40, idle: 600, redline: 10000, wheel: 16, inertia: 0.28, sens: 1.20 },
+      { id: "byd_seal", make: "BYD", model: "Seal Performance", years: "2023–2026", cat: "EV", trans: "AT", tag: "EV AWD 1-Speed", bodyStyle: "EV_FASTBACK", gears: 1, ratios: [1.55], finalDrive: 3.30, idle: 600, redline: 12000, wheel: 19, inertia: 0.18, sens: 1.45 },
+      { id: "tesla_m3", make: "Tesla", model: "Model 3 Highland", years: "2020–2026", cat: "EV", trans: "AT", tag: "EV 1-Speed", bodyStyle: "EV_FASTBACK", gears: 1, ratios: [1.55], finalDrive: 3.30, idle: 600, redline: 12000, wheel: 18, inertia: 0.18, sens: 1.40 },
+      { id: "tesla_my", make: "Tesla", model: "Model Y", years: "2022–2026", cat: "EV", trans: "AT", tag: "EV 1-Speed", bodyStyle: "SUV", gears: 1, ratios: [1.60], finalDrive: 3.35, idle: 600, redline: 11800, wheel: 19, inertia: 0.22, sens: 1.35 },
+      { id: "mg4_ev", make: "MG", model: "MG4 EV", years: "2023–2026", cat: "EV", trans: "AT", tag: "EV RWD 1-Speed", bodyStyle: "HATCHBACK", gears: 1, ratios: [1.62], finalDrive: 3.40, idle: 600, redline: 11000, wheel: 17, inertia: 0.24, sens: 1.28 },
+      { id: "ora_goodcat", make: "ORA", model: "Good Cat", years: "2021–2026", cat: "EV", trans: "AT", tag: "EV 1-Speed", bodyStyle: "HATCHBACK", gears: 1, ratios: [1.72], finalDrive: 3.45, idle: 600, redline: 10000, wheel: 18, inertia: 0.30, sens: 1.15 },
+      { id: "deepal_s07", make: "Deepal", model: "S07", years: "2024–2026", cat: "EV", trans: "AT", tag: "EV RWD 1-Speed", bodyStyle: "SUV", gears: 1, ratios: [1.60], finalDrive: 3.38, idle: 600, redline: 11200, wheel: 20, inertia: 0.25, sens: 1.25 }
+    ];
+
+    // Per-car Sound Dynamics storage
+    const carDynamics = {};
+    PROFILES.forEach((p) => {
+      carDynamics[p.id] = { ...p.defaultDynamics };
+    });
+
+    const state = {
+      running: false,
+      profileIndex: 0,
+      transmissionMode: "AT", // "AT" or "MT"
+      gear: 0,
+      speedKmh: 0,
+      rpm: PROFILES[0].idleRpm,
+      peakRpm: PROFILES[0].idleRpm,
+      rawThrottle: 0,
+      throttle: 0,
+      brake: 0,
+      gasPressed: false,
+      brakePressed: false,
+      boost: 0,
+      prevThrottle: 0,
+      shiftCutTimer: 0,
+      shiftCutMode: "AT",
+      shiftCooldown: 0,
+      revMatchBlip: 0,
+      popCooldown: 0,
+      wheelAngle: 0,
+      roadOffset: 0,
+      exhaustFlame: 0,
+      stageBodyStyle: PROFILES[0].bodyStyle,
+      volume: 0.80,
+      turboEnabled: true,
+      popsEnabled: true,
+      throttleSensitivity: 1.0, // 0.5x - 2.5x
+      rpmScale: 1.0, // 0.7x - 1.4x
+
+      // Real-World Vehicle & Deep Gearbox Tuning
+      selectedVehicleId: null,
+      gearCount: 6,
+      gearRatios: [...DEFAULT_GEAR_RATIOS_BY_COUNT[6]],
+      finalDrive: 3.55,
+      customIdleRpm: PROFILES[0].idleRpm,
+      customRedlineRpm: PROFILES[0].redlineRpm,
+      gearShiftRpms: makeShiftRpms(6, PROFILES[0].redlineRpm),
+      wheelSizeInches: 17,
+      flywheelInertia: 0.45, // 0.10 (light) to 1.00 (heavy)
+
+      // Acoustic Factors
+      speakerPreset: "STOCK_CAR", // STOCK_CAR | SUBWOOFER | AUX_STUDIO
+      speedVolumeComp: 0.35, // 0.0 - 1.0
+      cabinWarmth: 0.50 // 0.0 - 1.0
+    };
+
+    function getCurrentProfile() {
+      return PROFILES[state.profileIndex];
+    }
+
+    function getCurrentDynamics() {
+      return carDynamics[getCurrentProfile().id];
+    }
+
+    function getEffectiveMaxRpm() {
+      return Math.max(state.customRedlineRpm + 600, getCurrentProfile().maxRpm);
+    }
+
+    function getWheelCircumferenceMeters() {
+      // Rim diameter + typical tire sidewall (~0.115m each side)
+      const rimMeters = state.wheelSizeInches * 0.0254;
+      return (rimMeters + 0.225) * Math.PI;
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API SYNTHESIZER (DEEP AGGRESSIVE SUB-BASS + ACOUSTIC FACTORS)
+    // =========================================================================
+    let audioCtx = null;
+    let nodes = null;
+    let noiseBuffer = null;
+
+    function createAggressiveWaveshaperCurve(drive) {
+      const n = 2048;
+      const curve = new Float32Array(n);
+      const d = Math.max(0.8, drive);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        const asym = x >= 0 ? x * d * 1.12 : x * d * 0.94;
+        const sat = Math.tanh(asym) + 0.12 * Math.tanh(x * d * 2.1);
+        curve[i] = Math.max(-1, Math.min(1, sat * 0.92));
+      }
+      return curve;
+    }
+
+    function createSubShaperCurve(drive) {
+      const n = 1024;
+      const curve = new Float32Array(n);
+      const d = Math.max(1.0, drive);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(x * d);
+      }
+      return curve;
+    }
+
+    function createNoiseBuffer(ctx) {
+      const len = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buf;
+    }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return;
+      }
+
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+      noiseBuffer = createNoiseBuffer(audioCtx);
+
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(audioCtx.destination);
+
+      const limiter = audioCtx.createDynamicsCompressor();
+      limiter.threshold.value = -3.5;
+      limiter.knee.value = 8;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.075;
+      limiter.connect(masterGain);
+
+      // Speaker Protection High-Pass Filter (Acoustic Factors)
+      const speakerHighpass = audioCtx.createBiquadFilter();
+      speakerHighpass.type = "highpass";
+      speakerHighpass.frequency.value = 38;
+      speakerHighpass.Q.value = 0.7;
+      speakerHighpass.connect(limiter);
+
+      // Dedicated Sub-Bass Low-Shelf Boost Stage
+      const subShelf = audioCtx.createBiquadFilter();
+      subShelf.type = "lowshelf";
+      subShelf.frequency.value = 95;
+      subShelf.gain.value = 8;
+      subShelf.connect(speakerHighpass);
+
+      // Cabin Warmth / Exhaust Body Resonance
+      const bodyPeak = audioCtx.createBiquadFilter();
+      bodyPeak.type = "peaking";
+      bodyPeak.frequency.value = 175;
+      bodyPeak.Q.value = 1.05;
+      bodyPeak.gain.value = 3.5;
+      bodyPeak.connect(subShelf);
+
+      // Main Exhaust Tone Filter
+      const mainFilter = audioCtx.createBiquadFilter();
+      mainFilter.type = "lowpass";
+      mainFilter.Q.value = 1.8;
+      mainFilter.frequency.value = 420;
+      mainFilter.connect(bodyPeak);
+
+      // Aggressive Waveshaper Stage
+      const shaper = audioCtx.createWaveShaper();
+      shaper.oversample = "2x";
+      shaper.curve = createAggressiveWaveshaperCurve(4.0);
+      shaper.connect(mainFilter);
+
+      // Dedicated Deep Sub-Bass Path (0.25x & 0.5x firing order -> warm sub saturation -> sub LPF -> subShelf)
+      const subLowpass = audioCtx.createBiquadFilter();
+      subLowpass.type = "lowpass";
+      subLowpass.frequency.value = 165;
+      subLowpass.Q.value = 1.25;
+      subLowpass.connect(subShelf);
+
+      const subShaper = audioCtx.createWaveShaper();
+      subShaper.oversample = "2x";
+      subShaper.curve = createSubShaperCurve(2.2);
+      subShaper.connect(subLowpass);
+
+      const subBus = audioCtx.createGain();
+      subBus.gain.value = 1.0;
+      subBus.connect(subShaper);
+
+      // Rumble AM bus for V8 / Boxer / V6 throb
+      const rumbleBus = audioCtx.createGain();
+      rumbleBus.gain.value = 1.0;
+      rumbleBus.connect(shaper);
+
+      const rumbleLfo = audioCtx.createOscillator();
+      rumbleLfo.type = "sine";
+      const rumbleDepth = audioCtx.createGain();
+      rumbleDepth.gain.value = 0;
+      rumbleLfo.connect(rumbleDepth);
+      rumbleDepth.connect(rumbleBus.gain);
+
+      const subRumbleDepth = audioCtx.createGain();
+      subRumbleDepth.gain.value = 0;
+      rumbleLfo.connect(subRumbleDepth);
+      subRumbleDepth.connect(subBus.gain);
+
+      // Oscillators: 0.25x deep sub, 0.5x sub, 1.0x fundamental, 2.0x h2, 3.0x h3
+      const oscSub25 = audioCtx.createOscillator();
+      const oscSub50 = audioCtx.createOscillator();
+      const oscFund = audioCtx.createOscillator();
+      const oscH2 = audioCtx.createOscillator();
+      const oscH3 = audioCtx.createOscillator();
+
+      const gainSub25 = audioCtx.createGain();
+      const gainSub50 = audioCtx.createGain();
+      const gainSub50Main = audioCtx.createGain();
+      const gainFund = audioCtx.createGain();
+      const gainH2 = audioCtx.createGain();
+      const gainH3 = audioCtx.createGain();
+
+      oscSub25.connect(gainSub25).connect(subBus);
+      oscSub50.connect(gainSub50).connect(subBus);
+      oscSub50.connect(gainSub50Main).connect(rumbleBus);
+      oscFund.connect(gainFund).connect(rumbleBus);
+      oscH2.connect(gainH2).connect(rumbleBus);
+      oscH3.connect(gainH3).connect(rumbleBus);
+
+      // Intake / exhaust rasp noise
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = noiseBuffer;
+      noiseSrc.loop = true;
+      const noiseFilter = audioCtx.createBiquadFilter();
+      noiseFilter.type = "bandpass";
+      noiseFilter.frequency.value = 900;
+      noiseFilter.Q.value = 0.85;
+      const noiseGain = audioCtx.createGain();
+      noiseGain.gain.value = 0;
+      noiseSrc.connect(noiseFilter).connect(noiseGain).connect(shaper);
+
+      // Turbo / Supercharger Whine
+      const turboOsc = audioCtx.createOscillator();
+      turboOsc.type = "sine";
+      const turboHarm = audioCtx.createOscillator();
+      turboHarm.type = "triangle";
+      const turboHarmGain = audioCtx.createGain();
+      turboHarmGain.gain.value = 0.35;
+      const turboGain = audioCtx.createGain();
+      turboGain.gain.value = 0;
+
+      turboOsc.connect(turboGain);
+      turboHarm.connect(turboHarmGain).connect(turboGain);
+      turboGain.connect(limiter);
+
+      oscSub25.start();
+      oscSub50.start();
+      oscFund.start();
+      oscH2.start();
+      oscH3.start();
+      rumbleLfo.start();
+      noiseSrc.start();
+      turboOsc.start();
+      turboHarm.start();
+
+      nodes = {
+        masterGain,
+        limiter,
+        speakerHighpass,
+        subShelf,
+        bodyPeak,
+        mainFilter,
+        shaper,
+        subShaper,
+        subLowpass,
+        subBus,
+        rumbleBus,
+        rumbleLfo,
+        rumbleDepth,
+        subRumbleDepth,
+        oscSub25,
+        oscSub50,
+        oscFund,
+        oscH2,
+        oscH3,
+        gainSub25,
+        gainSub50,
+        gainSub50Main,
+        gainFund,
+        gainH2,
+        gainH3,
+        noiseFilter,
+        noiseGain,
+        turboOsc,
+        turboHarm,
+        turboHarmGain,
+        turboGain
+      };
+
+      applyProfileWaveforms();
+      updateShaperCurve();
+    }
+
+    function updateShaperCurve() {
+      if (!nodes) return;
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      const aggFactor = 0.35 + (dyn.aggression / 100) * 1.45;
+      nodes.shaper.curve = createAggressiveWaveshaperCurve(p.drive * aggFactor);
+      nodes.subShaper.curve = createSubShaperCurve(1.4 + (dyn.aggression / 100) * 2.2);
+    }
+
+    function applyProfileWaveforms() {
+      const p = getCurrentProfile();
+      document.documentElement.style.setProperty("--accent", p.accent);
+      if (!nodes) return;
+
+      updateShaperCurve();
+      if (p.futuristic) {
+        nodes.oscSub25.type = "sine";
+        nodes.oscSub50.type = "sine";
+        nodes.oscFund.type = "triangle";
+        nodes.oscH2.type = "sine";
+        nodes.oscH3.type = "sine";
+      } else {
+        nodes.oscSub25.type = "sine";
+        nodes.oscSub50.type = "triangle";
+        nodes.oscFund.type = "sawtooth";
+        nodes.oscH2.type = "sawtooth";
+        nodes.oscH3.type = "square";
+      }
+    }
+
+    function triggerBov(intensity) {
+      if (!audioCtx || !nodes || !state.turboEnabled || !state.running) return;
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      const turboScale = dyn.turbo / 100;
+      if (p.forcedInduction !== "turbo" || turboScale < 0.05) return;
+
+      const now = audioCtx.currentTime;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.setValueAtTime(2100, now);
+      filter.frequency.exponentialRampToValueAtTime(5400, now + 0.24);
+
+      const gain = audioCtx.createGain();
+      const peak = Math.min(0.50, intensity * p.turboGain * turboScale * 0.46);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+      src.connect(filter).connect(gain).connect(nodes.limiter);
+      src.start(now);
+      src.stop(now + 0.35);
+    }
+
+    function triggerPop(strength = 1.0) {
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      const popScale = dyn.pops / 100;
+      if (state.running && state.popsEnabled && !p.futuristic && popScale > 0.02) {
+        state.exhaustFlame = Math.min(1.0, Math.max(state.exhaustFlame, 0.55 + strength * 0.45));
+      }
+      if (!audioCtx || !nodes || !state.popsEnabled || !state.running) return;
+      if (p.futuristic || popScale <= 0.02) return;
+
+      const now = audioCtx.currentTime;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(190 + Math.random() * 480, now);
+      bp.Q.value = 1.3;
+
+      const gain = audioCtx.createGain();
+      const peak = Math.min(0.95, 0.62 * Math.max(0.35, p.popsGain) * popScale * strength);
+      gain.gain.setValueAtTime(peak, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075 + Math.random() * 0.055);
+
+      src.connect(bp).connect(gain).connect(nodes.subShelf);
+      src.start(now);
+      src.stop(now + 0.14);
+    }
+
+    // Snappy ~75ms DSG/DCT upshift bark for A/T mode
+    function triggerDsgBark() {
+      const p = getCurrentProfile();
+      if (state.running && !p.futuristic) {
+        state.exhaustFlame = Math.max(state.exhaustFlame, 0.92);
+      }
+      if (!audioCtx || !nodes || !state.running) return;
+      if (p.futuristic) return;
+      const dyn = getCurrentDynamics();
+      const agg = 0.4 + (dyn.aggression / 100) * 0.8;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.072);
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(420, now);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.45 * agg, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+      osc.connect(lp).connect(gain).connect(nodes.subShelf);
+      osc.start(now);
+      osc.stop(now + 0.08);
+
+      triggerPop(0.85);
+    }
+
+    function triggerRevMatchBark() {
+      const p = getCurrentProfile();
+      if (state.running && !p.futuristic) {
+        state.exhaustFlame = Math.max(state.exhaustFlame, 0.72);
+      }
+      if (!audioCtx || !nodes || !state.running) return;
+      if (p.futuristic) return;
+      triggerPop(0.65);
+    }
+
+    function updateAudioGraph() {
+      if (!audioCtx || !nodes) return;
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      const now = audioCtx.currentTime;
+
+      const subFactor = dyn.subBass / 100;
+      const aggFactor = dyn.aggression / 100;
+      const toneFactor = dyn.tone / 100;
+      const turboFactor = dyn.turbo / 100;
+
+      const isShiftCut = state.shiftCutTimer > 0;
+      const blipBoost = state.revMatchBlip > 0 ? Math.min(0.85, state.revMatchBlip * 1.8) : 0;
+      const thr = isShiftCut ? 0.0 : Math.min(1.0, Math.max(state.throttle, blipBoost));
+
+      // Speed-Sensitive Volume Compensation
+      const speedBoost = 1.0 + Math.min(1.0, state.speedKmh / 140) * state.speedVolumeComp * 0.48;
+      const loadPresence = 0.50 + 0.50 * thr;
+      const shiftCutAtten = isShiftCut ? (state.shiftCutMode === "MT" ? 0.28 : 0.42) : 1.0;
+      const targetMaster = state.running
+        ? Math.min(1.0, state.volume * 0.58 * loadPresence * shiftCutAtten * speedBoost)
+        : 0;
+      nodes.masterGain.gain.setTargetAtTime(targetMaster, now, 0.025);
+
+      // Firing frequency scaled by live RPM
+      const baseFreq = Math.max(16, (state.rpm / 60) * p.firingOrders);
+      nodes.oscSub25.frequency.setTargetAtTime(Math.max(14, baseFreq * 0.25), now, 0.018);
+      nodes.oscSub50.frequency.setTargetAtTime(Math.max(18, baseFreq * 0.5), now, 0.018);
+      nodes.oscFund.frequency.setTargetAtTime(baseFreq, now, 0.018);
+      nodes.oscH2.frequency.setTargetAtTime(baseFreq * (p.futuristic ? 1.5 : 2.0), now, 0.018);
+      nodes.oscH3.frequency.setTargetAtTime(baseFreq * (p.futuristic ? 2.5 : 3.0), now, 0.018);
+
+      const vtecActive = p.vtecRpm > 0 && state.rpm >= p.vtecRpm ? 1.0 : 0.0;
+
+      // Deep Sub-Bass stage gains (0.25x & 0.5x)
+      const subLoad = 0.68 + 0.48 * thr;
+      nodes.gainSub25.gain.setTargetAtTime(p.sub25Gain * subFactor * subLoad * 0.85, now, 0.025);
+      nodes.gainSub50.gain.setTargetAtTime(p.sub50Gain * subFactor * subLoad * 0.72, now, 0.025);
+      nodes.gainSub50Main.gain.setTargetAtTime(p.sub50Gain * (0.45 + 0.55 * subFactor) * 0.55, now, 0.025);
+
+      nodes.gainFund.gain.setTargetAtTime(p.fundGain * (0.85 + 0.25 * aggFactor), now, 0.025);
+      nodes.gainH2.gain.setTargetAtTime(p.h2Gain * (0.45 + 0.55 * thr + 0.22 * vtecActive), now, 0.025);
+      nodes.gainH3.gain.setTargetAtTime(p.h3Gain * (0.25 + 0.75 * thr + 0.35 * vtecActive) * (0.5 + 0.7 * toneFactor), now, 0.025);
+
+      // Speaker Preset EQ + Dedicated Sub-Bass Low-Shelf Boost + Cabin Warmth
+      let hpFreq = 38;
+      let shelfExtra = 0;
+      let shelfFreq = 95;
+      if (state.speakerPreset === "STOCK_CAR") {
+        hpFreq = 38;
+        shelfFreq = 92;
+        shelfExtra = 1.5;
+      } else if (state.speakerPreset === "SUBWOOFER") {
+        hpFreq = 24;
+        shelfFreq = 82;
+        shelfExtra = 3.8;
+      } else {
+        hpFreq = 20;
+        shelfFreq = 90;
+        shelfExtra = -1.0;
+      }
+      nodes.speakerHighpass.frequency.setTargetAtTime(hpFreq, now, 0.04);
+      nodes.subShelf.frequency.setTargetAtTime(shelfFreq, now, 0.04);
+      const shelfDb = -4 + subFactor * 13.0 + shelfExtra;
+      nodes.subShelf.gain.setTargetAtTime(shelfDb, now, 0.03);
+
+      // Cabin Warmth boosts low-mid body resonance & gently smooths harsh highs
+      const warmthDb = (state.cabinWarmth - 0.3) * 7.5;
+      nodes.bodyPeak.gain.setTargetAtTime(1.0 + subFactor * 2.8 + aggFactor * 1.6 + warmthDb, now, 0.03);
+
+      // Rumble AM lope
+      const redRef = Math.max(4000, state.customRedlineRpm);
+      const lopeScale = Math.max(0.42, Math.min(1.0, 1.12 - (state.rpm / redRef) * 0.48));
+      nodes.rumbleLfo.frequency.setTargetAtTime(Math.max(4, baseFreq * p.rumbleRatio), now, 0.03);
+      nodes.rumbleDepth.gain.setTargetAtTime(p.rumbleDepth * lopeScale * (0.42 + 0.26 * aggFactor), now, 0.035);
+      nodes.subRumbleDepth.gain.setTargetAtTime(p.rumbleDepth * lopeScale * 0.32 * Math.min(1.2, subFactor), now, 0.035);
+
+      // Exhaust Tone lowpass filter (moderated gently by cabin warmth)
+      const warmthDarken = 1.12 - state.cabinWarmth * 0.28;
+      const toneMult = (0.42 + toneFactor * 1.25) * warmthDarken;
+      const cutoff = Math.min(
+        10500,
+        Math.max(120, (p.filterBase + state.rpm * p.filterRpm + thr * p.filterLoad + vtecActive * 950) * toneMult)
+      );
+      nodes.mainFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
+      nodes.mainFilter.Q.setTargetAtTime(1.2 + aggFactor * 1.4 + toneFactor * 0.8, now, 0.03);
+
+      nodes.noiseGain.gain.setTargetAtTime(
+        p.raspGain * (0.22 + 0.95 * thr) * (0.4 + 0.95 * aggFactor),
+        now,
+        0.035
+      );
+      nodes.noiseFilter.frequency.setTargetAtTime(600 + toneFactor * 1200 + state.rpm * 0.08, now, 0.04);
+
+      // Turbo Spool / Supercharger Whine
+      const rpmNorm = Math.max(0, Math.min(1, (state.rpm - state.customIdleRpm) / Math.max(1000, state.customRedlineRpm - state.customIdleRpm)));
+      if (state.turboEnabled && turboFactor > 0.02 && state.running) {
+        if (p.forcedInduction === "supercharger") {
+          const scFreq = 950 + rpmNorm * 3900;
+          const scGain = (0.012 + rpmNorm * (0.04 + 0.07 * thr)) * Math.max(0.4, p.turboGain) * turboFactor;
+          nodes.turboOsc.frequency.setTargetAtTime(scFreq, now, 0.02);
+          nodes.turboHarm.frequency.setTargetAtTime(scFreq * 1.5, now, 0.02);
+          nodes.turboHarmGain.gain.setTargetAtTime(0.42, now, 0.03);
+          nodes.turboGain.gain.setTargetAtTime(scGain, now, 0.03);
+        } else if (p.forcedInduction === "turbo" && state.boost > 0.04) {
+          const tFreq = 1450 + state.boost * 4600;
+          const tGain = state.boost * state.boost * Math.max(0.4, p.turboGain) * turboFactor * 0.105;
+          nodes.turboOsc.frequency.setTargetAtTime(tFreq, now, 0.028);
+          nodes.turboHarm.frequency.setTargetAtTime(tFreq * 2.0, now, 0.028);
+          nodes.turboHarmGain.gain.setTargetAtTime(0.18, now, 0.03);
+          nodes.turboGain.gain.setTargetAtTime(tGain, now, 0.035);
+        } else if (p.forcedInduction === "none" && !p.futuristic && turboFactor > 0.05 && state.boost > 0.05) {
+          const tFreq = 1500 + state.boost * 4200;
+          nodes.turboOsc.frequency.setTargetAtTime(tFreq, now, 0.03);
+          nodes.turboHarm.frequency.setTargetAtTime(tFreq * 2.0, now, 0.03);
+          nodes.turboGain.gain.setTargetAtTime(state.boost * state.boost * turboFactor * 0.07, now, 0.04);
+        } else {
+          nodes.turboGain.gain.setTargetAtTime(0, now, 0.05);
+        }
+      } else {
+        nodes.turboGain.gain.setTargetAtTime(0, now, 0.05);
+      }
+    }
+
+    // =========================================================================
+    // 4. VIRTUAL GEARBOX & SIMULATION LOOP (PER-GEAR SHIFT RPM, WHEEL, INERTIA)
+    // =========================================================================
+    function stepSimulation(dt) {
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      const sens = state.throttleSensitivity;
+      const rpmScale = state.rpmScale;
+      const inertiaFactor = 1.45 - state.flywheelInertia * 0.85; // Light flywheel -> faster revving
+
+      const targetRaw = state.running && state.gasPressed ? 1.0 : 0.0;
+      const targetBrk = state.brakePressed ? 1.0 : 0.0;
+
+      const rampUp = (8 + sens * 7.5);
+      const rampDown = 9.5;
+      state.rawThrottle += (targetRaw - state.rawThrottle) * Math.min(1, dt * (targetRaw > state.rawThrottle ? rampUp : rampDown));
+
+      state.prevThrottle = state.throttle;
+      state.throttle = state.rawThrottle <= 0.001
+        ? 0
+        : Math.min(1.0, Math.pow(state.rawThrottle, 1 / sens));
+      state.brake += (targetBrk - state.brake) * Math.min(1, dt * 14);
+
+      if (state.shiftCutTimer > 0) state.shiftCutTimer = Math.max(0, state.shiftCutTimer - dt);
+      if (state.shiftCooldown > 0) state.shiftCooldown = Math.max(0, state.shiftCooldown - dt);
+      if (state.revMatchBlip > 0) state.revMatchBlip = Math.max(0, state.revMatchBlip - dt * 2.4);
+      if (state.popCooldown > 0) state.popCooldown = Math.max(0, state.popCooldown - dt);
+
+      const idleRpm = state.customIdleRpm;
+      const redlineRpm = state.customRedlineRpm;
+      const maxRpm = getEffectiveMaxRpm();
+
+      if (!state.running) {
+        state.rpm += (idleRpm - state.rpm) * Math.min(1, dt * 5);
+        state.speedKmh = Math.max(0, state.speedKmh - 28 * dt);
+        state.boost *= 0.9;
+        return;
+      }
+
+      if (state.prevThrottle - state.throttle > 0.08 && state.boost > 0.30) {
+        triggerBov(state.boost);
+      }
+
+      if (state.gear > state.gearCount) {
+        state.gear = state.gearCount;
+      }
+
+      if (state.gear === 0) {
+        const targetRpm = Math.min(
+          maxRpm,
+          idleRpm + state.throttle * (redlineRpm * 0.98 - idleRpm) * rpmScale
+        );
+        const rate = (targetRpm > state.rpm ? 9.0 : 4.8) * inertiaFactor;
+        state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * rate);
+        state.speedKmh = Math.max(0, state.speedKmh - (state.brake * 45 + 3) * dt);
+      } else {
+        const ratio = state.gearRatios[state.gear - 1] || 1.0;
+        const wheelCirc = getWheelCircumferenceMeters();
+        let accel = state.throttle * ratio * 13.5 - state.brake * 55 - state.speedKmh * state.speedKmh * 0.00105;
+        if (state.gearCount === 1) {
+          // Single-speed EV linear torque
+          accel = state.throttle * 26.0 - state.brake * 55 - state.speedKmh * state.speedKmh * 0.0011;
+        }
+        if (state.throttle < 0.05) accel -= 2.6 * ratio * 0.38;
+        if (state.shiftCutTimer > 0) {
+          accel = state.shiftCutMode === "MT" ? -3.8 : -1.2;
+        }
+        state.speedKmh = Math.max(0, Math.min(300, state.speedKmh + accel * dt));
+
+        const wheelRpm = ((state.speedKmh / 3.6) / wheelCirc) * 60;
+        const mechRpm = wheelRpm * ratio * state.finalDrive * rpmScale;
+
+        // Auto-shift ONLY in A/T mode (and when gearCount > 1) using exact per-gear shift RPMs
+        if (state.transmissionMode === "AT" && state.gearCount > 1 && state.shiftCooldown <= 0) {
+          const customShiftRpm = state.gearShiftRpms[state.gear - 1] || (redlineRpm * 0.88);
+          const upPoint = idleRpm + (customShiftRpm - idleRpm) * (0.72 + state.throttle * 0.28);
+          const downPoint = idleRpm + (redlineRpm - idleRpm) * 0.24;
+          if (state.gear < state.gearCount && mechRpm > upPoint && state.throttle > 0.1) {
+            state.gear++;
+            state.shiftCutMode = "AT";
+            state.shiftCutTimer = 0.075; // ~75ms snappy DSG/DCT upshift
+            state.shiftCooldown = 0.34;
+            triggerDsgBark();
+            if (state.boost > 0.35) triggerBov(state.boost * 0.75);
+          } else if (state.gear > 1 && mechRpm < downPoint && state.speedKmh > 6) {
+            state.gear--;
+            state.revMatchBlip = 0.18;
+            state.shiftCooldown = 0.32;
+          }
+        }
+
+        const activeRatio = state.gearRatios[state.gear - 1] || 1.0;
+        const clutchFloor = state.speedKmh < 12 ? idleRpm + state.throttle * 1800 * rpmScale : idleRpm;
+        const clutchDrop = (state.shiftCutTimer > 0 && state.shiftCutMode === "MT") ? -550 : 0;
+        const blipRpm = state.revMatchBlip * (state.transmissionMode === "MT" ? 2100 : 1200);
+        const nextRpm = Math.max(wheelRpm * activeRatio * state.finalDrive * rpmScale, clutchFloor) + blipRpm + clutchDrop;
+        const clamped = Math.max(idleRpm, Math.min(maxRpm, nextRpm));
+        const baseRate = clamped > state.rpm ? 11.5 : (state.shiftCutMode === "MT" && state.shiftCutTimer > 0 ? 10.0 : 6.8);
+        state.rpm += (clamped - state.rpm) * Math.min(1, dt * baseRate * inertiaFactor);
+      }
+
+      if (state.rpm > state.peakRpm) {
+        state.peakRpm = state.rpm;
+      }
+
+      const rpmNorm = Math.max(0, Math.min(1, (state.rpm - idleRpm) / Math.max(1000, redlineRpm - idleRpm)));
+      const hasBoost = state.turboEnabled && dyn.turbo > 2 && !p.futuristic;
+      const boostTarget = hasBoost ? state.throttle * rpmNorm : 0;
+      const boostRate = boostTarget > state.boost ? 2.8 : 4.4;
+      state.boost += (boostTarget - state.boost) * Math.min(1, dt * boostRate);
+
+      const popScale = dyn.pops / 100;
+      if (state.popsEnabled && !p.futuristic && popScale > 0.05 && state.throttle < 0.08 && state.rpm > 2400 && state.popCooldown <= 0) {
+        if (Math.random() < rpmNorm * 0.28 * popScale) {
+          triggerPop(0.55 + Math.random() * 0.45);
+          state.popCooldown = 0.068 + Math.random() * 0.13;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. CANVAS TACHOMETER
+    // =========================================================================
+    const canvas = document.getElementById("tachometer");
+    const ctx = canvas.getContext("2d");
+
+    function drawGauge() {
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      const redlineRpm = state.customRedlineRpm;
+      const maxRpm = getEffectiveMaxRpm();
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h * 0.54;
+      const radius = 148;
+      const startAngle = (150 * Math.PI) / 180;
+      const totalSweep = (240 * Math.PI) / 180;
+      const rpmFrac = Math.max(0, Math.min(1, state.rpm / maxRpm));
+      const redFrac = Math.max(0.55, Math.min(0.95, redlineRpm / maxRpm));
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Track
+      ctx.lineCap = "round";
+      ctx.lineWidth = 22;
+      ctx.strokeStyle = "#1c212e";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, startAngle, startAngle + totalSweep);
+      ctx.stroke();
+
+      // Redline zone
+      ctx.strokeStyle = state.running ? "rgba(255,46,59,0.45)" : "rgba(255,46,59,0.18)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, startAngle + totalSweep * redFrac, startAngle + totalSweep);
+      ctx.stroke();
+
+      // Active arc
+      if (rpmFrac > 0.005) {
+        ctx.strokeStyle = state.rpm >= redlineRpm * 0.94 || state.shiftCutTimer > 0 ? "#ff2e3b" : p.accent;
+        ctx.globalAlpha = state.running ? 1 : 0.35;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, startAngle, startAngle + totalSweep * rpmFrac);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // Tick marks
+      const numTicks = Math.floor(maxRpm / 1000);
+      for (let i = 0; i <= numTicks; i++) {
+        const f = Math.min(1, (i * 1000) / maxRpm);
+        const ang = startAngle + totalSweep * f;
+        const isRed = i * 1000 >= redlineRpm;
+        ctx.strokeStyle = isRed ? "#ff2e3b" : "#3a455f";
+        ctx.lineWidth = isRed ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * (radius - 28), cy + Math.sin(ang) * (radius - 28));
+        ctx.lineTo(cx + Math.cos(ang) * (radius - 16), cy + Math.sin(ang) * (radius - 16));
+        ctx.stroke();
+
+        ctx.fillStyle = isRed ? "#ff2e3b" : "#8c96aa";
+        ctx.font = "700 12px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(i), cx + Math.cos(ang) * (radius - 42), cy + Math.sin(ang) * (radius - 42));
+      }
+
+      // Needle
+      const needleAng = startAngle + totalSweep * rpmFrac;
+      ctx.strokeStyle = !state.running ? "#667085" : state.rpm >= redlineRpm * 0.94 ? "#ff2e3b" : "#ffffff";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(needleAng) * (radius - 32), cy + Math.sin(needleAng) * (radius - 32));
+      ctx.lineTo(cx + Math.cos(needleAng) * (radius + 4), cy + Math.sin(needleAng) * (radius + 4));
+      ctx.stroke();
+
+      // Mode badge
+      const isMT = state.transmissionMode === "MT";
+      const shiftHint = isMT && state.gear >= 1 && state.gear < state.gearCount && state.rpm >= (state.gearShiftRpms[state.gear - 1] || redlineRpm * 0.9);
+      const badgeLabel = state.shiftCutTimer > 0
+        ? (isMT ? "CLUTCH CUT" : "DSG SHIFT")
+        : state.revMatchBlip > 0.05
+          ? "REV-MATCH"
+          : shiftHint
+            ? "SHIFT UP!"
+            : (state.gearCount === 1 ? "EV DIRECT" : (isMT ? `M/T ${state.gearCount}MT` : `A/T ${state.gearCount}AT`));
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = (state.shiftCutTimer > 0 || shiftHint) ? "#ff2e3b" : (isMT ? p.accent : "#00e5ff");
+      ctx.font = "800 11px monospace";
+      ctx.fillText(badgeLabel, cx, cy - 54);
+
+      // Gear
+      ctx.fillStyle = state.rpm >= redlineRpm * 0.94 && state.running ? "#ff2e3b" : "#f3f6fc";
+      ctx.font = "900 72px monospace";
+      const gearText = state.gear === 0 ? "N" : (state.gearCount === 1 ? "D" : String(state.gear));
+      ctx.fillText(gearText, cx, cy + 4);
+
+      // Speed
+      ctx.fillStyle = p.accent;
+      ctx.font = "800 30px monospace";
+      ctx.fillText(String(Math.round(state.speedKmh)) + " km/h", cx, cy + 56);
+
+      // RPM
+      ctx.fillStyle = "#c8d0e0";
+      ctx.font = "700 15px monospace";
+      ctx.fillText(Math.round(state.rpm) + " RPM", cx, cy + 84);
+
+      // Bottom status line
+      const boostPsi = state.boost * 19.5 * (dyn.turbo / 100);
+      ctx.fillStyle = "#ffb020";
+      ctx.font = "700 12px monospace";
+      let bottomLine = `THR ${Math.round(state.throttle * 100)}%`;
+      if (p.forcedInduction === "supercharger" && dyn.turbo > 0) {
+        const scPsi = Math.max(0, (state.rpm - state.customIdleRpm) / Math.max(1000, redlineRpm - state.customIdleRpm)) * state.throttle * 14.5 * (dyn.turbo / 100);
+        bottomLine += `  •  SC ${scPsi.toFixed(1)} PSI`;
+      } else if (p.forcedInduction === "turbo" && dyn.turbo > 0) {
+        bottomLine += `  •  BOOST ${boostPsi.toFixed(1)} PSI`;
+      } else if (p.vtecRpm > 0 && state.rpm >= p.vtecRpm) {
+        bottomLine += "  •  VTEC ON";
+      }
+      ctx.fillText(bottomLine, cx, cy + 114);
+    }
+
+    // =========================================================================
+    // 6. UI WIRING
+    // =========================================================================
+    const statusDot = document.getElementById("statusDot");
+    const modeBadge = document.getElementById("modeBadge");
+    const ignitionBtn = document.getElementById("ignitionBtn");
+    const modeAtBtn = document.getElementById("modeAtBtn");
+    const modeMtBtn = document.getElementById("modeMtBtn");
+    const transDesc = document.getElementById("transDesc");
+    const gearSummaryBadge = document.getElementById("gearSummaryBadge");
+    const neutralRevBtn = document.getElementById("neutralRevBtn");
+    const gasBtn = document.getElementById("gasBtn");
+    const brakeBtn = document.getElementById("brakeBtn");
+    const shiftUpBtn = document.getElementById("shiftUpBtn");
+    const shiftDownBtn = document.getElementById("shiftDownBtn");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const volumeLabel = document.getElementById("volumeLabel");
+    const turboToggle = document.getElementById("turboToggle");
+    const popsToggle = document.getElementById("popsToggle");
+    const profilesGrid = document.getElementById("profilesGrid");
+    const activeCarLabel = document.getElementById("activeCarLabel");
+
+    // Tabs
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabPanes = {
+      sound: document.getElementById("tab-sound"),
+      vehicle: document.getElementById("tab-vehicle"),
+      acoustic: document.getElementById("tab-acoustic")
+    };
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        Object.keys(tabPanes).forEach((k) => {
+          tabPanes[k].classList.toggle("active", k === target);
+        });
+      });
+    });
+
+    // Sound Dynamics UI
+    const dynamicsCarSub = document.getElementById("dynamicsCarSub");
+    const resetDynamicsBtn = document.getElementById("resetDynamicsBtn");
+    const subBassSlider = document.getElementById("subBassSlider");
+    const subBassVal = document.getElementById("subBassVal");
+    const aggressionSlider = document.getElementById("aggressionSlider");
+    const aggressionVal = document.getElementById("aggressionVal");
+    const toneSlider = document.getElementById("toneSlider");
+    const toneVal = document.getElementById("toneVal");
+    const turboSlider = document.getElementById("turboSlider");
+    const turboVal = document.getElementById("turboVal");
+    const turboSliderTitle = document.getElementById("turboSliderTitle");
+    const popsSlider = document.getElementById("popsSlider");
+    const popsVal = document.getElementById("popsVal");
+
+    // Vehicle Search & Deep Gearbox UI
+    const vehicleSearchInput = document.getElementById("vehicleSearchInput");
+    const vehicleCategoryChips = document.getElementById("vehicleCategoryChips");
+    const vehicleList = document.getElementById("vehicleList");
+    const vehicleCountBadge = document.getElementById("vehicleCountBadge");
+    const selectedVehicleTitle = document.getElementById("selectedVehicleTitle");
+    const selectedVehicleMeta = document.getElementById("selectedVehicleMeta");
+    const selectedVehicleThumb = document.getElementById("selectedVehicleThumb");
+    const resetVehicleTuningBtn = document.getElementById("resetVehicleTuningBtn");
+    const gearCountRow = document.getElementById("gearCountRow");
+    const gearCountLabel = document.getElementById("gearCountLabel");
+    const customIdleSlider = document.getElementById("customIdleSlider");
+    const customIdleVal = document.getElementById("customIdleVal");
+    const customRedlineSlider = document.getElementById("customRedlineSlider");
+    const customRedlineVal = document.getElementById("customRedlineVal");
+    const perGearSliders = document.getElementById("perGearSliders");
+    const wheelSizeSlider = document.getElementById("wheelSizeSlider");
+    const wheelSizeVal = document.getElementById("wheelSizeVal");
+    const flywheelSlider = document.getElementById("flywheelSlider");
+    const flywheelVal = document.getElementById("flywheelVal");
+
+    // Acoustic Factors UI
+    const speakerPresetGroup = document.getElementById("speakerPresetGroup");
+    const speakerPresetNote = document.getElementById("speakerPresetNote");
+    const speedCompSlider = document.getElementById("speedCompSlider");
+    const speedCompVal = document.getElementById("speedCompVal");
+    const cabinWarmthSlider = document.getElementById("cabinWarmthSlider");
+    const cabinWarmthVal = document.getElementById("cabinWarmthVal");
+
+    // RPM & Throttle Check / Tuner UI
+    const liveRpmReadout = document.getElementById("liveRpmReadout");
+    const liveThrottleReadout = document.getElementById("liveThrottleReadout");
+    const peakRpmReadout = document.getElementById("peakRpmReadout");
+    const throttleBarFill = document.getElementById("throttleBarFill");
+    const resetPeakBtn = document.getElementById("resetPeakBtn");
+    const throttleSensSlider = document.getElementById("throttleSensSlider");
+    const throttleSensVal = document.getElementById("throttleSensVal");
+    const rpmScaleSlider = document.getElementById("rpmScaleSlider");
+    const rpmScaleVal = document.getElementById("rpmScaleVal");
+
+    let activeVehicleCat = "ALL";
+
+    function syncDynamicsUi() {
+      const p = getCurrentProfile();
+      const dyn = getCurrentDynamics();
+      activeCarLabel.textContent = p.name;
+      dynamicsCarSub.textContent = `บันทึกแยกตามรุ่นรถ: ${p.name} (${p.tag})`;
+
+      subBassSlider.value = dyn.subBass;
+      subBassVal.textContent = dyn.subBass + "%";
+      aggressionSlider.value = dyn.aggression;
+      aggressionVal.textContent = dyn.aggression + "%";
+      toneSlider.value = dyn.tone;
+      toneVal.textContent = dyn.tone + "%";
+      turboSlider.value = dyn.turbo;
+      turboVal.textContent = dyn.turbo + "%";
+      popsSlider.value = dyn.pops;
+      popsVal.textContent = dyn.pops + "%";
+
+      turboSliderTitle.textContent = p.forcedInduction === "supercharger"
+        ? "เสียงหอนซูเปอร์ชาร์จ (Supercharger Whine)"
+        : "เสียงเทอร์โบวี้ด / BOV (Turbo Whine)";
+    }
+
+    function syncGearboxUi() {
+      gearCountLabel.textContent = state.gearCount === 1 ? "EV (1 เกียร์ตรง)" : `${state.gearCount} เกียร์`;
+      gearSummaryBadge.textContent = state.gearCount === 1 ? "EV 1-SPEED" : `${state.gearCount}-SPEED`;
+
+      gearCountRow.querySelectorAll(".gear-count-btn").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.gears) === state.gearCount);
+      });
+
+      customIdleSlider.value = state.customIdleRpm;
+      customIdleVal.textContent = state.customIdleRpm + " RPM";
+      customRedlineSlider.value = state.customRedlineRpm;
+      customRedlineVal.textContent = state.customRedlineRpm + " RPM";
+      wheelSizeSlider.value = state.wheelSizeInches;
+      wheelSizeVal.textContent = state.wheelSizeInches + '"';
+      flywheelSlider.value = Math.round(state.flywheelInertia * 100);
+      flywheelVal.textContent = state.flywheelInertia.toFixed(2);
+
+      throttleSensSlider.value = Math.round(state.throttleSensitivity * 100);
+      throttleSensVal.textContent = state.throttleSensitivity.toFixed(2) + "x";
+
+      renderPerGearSliders();
+    }
+
+    function renderPerGearSliders() {
+      perGearSliders.innerHTML = "";
+      if (state.gearCount <= 1) {
+        perGearSliders.innerHTML = `<div style="font-size:11px;color:var(--muted);">โหมด EV 1 เกียร์ตรง (แตะ "6 เกียร์" ด้านบนเพื่อเปิดเกียร์จำลอง 6 สปีดสไตล์รถสปอร์ต)</div>`;
+        return;
+      }
+
+      const minShift = Math.max(2000, state.customIdleRpm + 1000);
+      const maxShift = Math.max(minShift + 500, state.customRedlineRpm);
+
+      for (let i = 0; i < state.gearCount - 1; i++) {
+        const currentVal = Math.max(minShift, Math.min(maxShift, state.gearShiftRpms[i] || Math.round(state.customRedlineRpm * 0.88)));
+        state.gearShiftRpms[i] = currentVal;
+
+        const wrap = document.createElement("div");
+        wrap.className = "slider-item";
+        wrap.innerHTML = `
+          <div class="slider-head">
+            <span>เกียร์ ${i + 1} → ${i + 2}</span>
+            <span class="slider-val" id="gearShiftVal_${i}">${currentVal} RPM</span>
+          </div>
+          <input type="range" min="${minShift}" max="${maxShift}" step="100" value="${currentVal}" data-gear-idx="${i}" />
+        `;
+        const slider = wrap.querySelector("input");
+        const valEl = wrap.querySelector(".slider-val");
+        slider.addEventListener("input", () => {
+          const v = Number(slider.value);
+          state.gearShiftRpms[i] = v;
+          valEl.textContent = v + " RPM";
+        });
+        perGearSliders.appendChild(wrap);
+      }
+    }
+
+    function applyGearCount(count) {
+      state.gearCount = count;
+      state.gearRatios = [...(DEFAULT_GEAR_RATIOS_BY_COUNT[count] || DEFAULT_GEAR_RATIOS_BY_COUNT[6])];
+      state.gearShiftRpms = makeShiftRpms(count, state.customRedlineRpm);
+      if (state.gear > count) state.gear = count;
+      syncGearboxUi();
+    }
+
+    function applyRealVehicle(v) {
+      state.selectedVehicleId = v.id;
+      state.gearCount = v.gears;
+      state.gearRatios = [...v.ratios];
+      state.finalDrive = v.finalDrive;
+      state.customIdleRpm = v.idle;
+      state.customRedlineRpm = v.redline;
+      state.gearShiftRpms = makeShiftRpms(v.gears, v.redline);
+      state.wheelSizeInches = v.wheel;
+      state.flywheelInertia = v.inertia;
+      state.throttleSensitivity = v.sens;
+      if (state.gear > v.gears) state.gear = v.gears;
+      if (!state.running) state.rpm = v.idle;
+
+      setTransmissionMode(v.trans);
+      state.stageBodyStyle = v.bodyStyle || "SEDAN";
+      selectedVehicleTitle.textContent = `${v.make} ${v.model} (${v.years})`;
+      selectedVehicleMeta.textContent = `${v.tag} · Redline ${v.redline} RPM · ล้อ ${v.wheel}" · แรงเฉื่อย ${v.inertia.toFixed(2)}`;
+      if (selectedVehicleThumb) {
+        selectedVehicleThumb.innerHTML = renderMiniCarSvg(v.bodyStyle, "#22c55e");
+      }
+      refreshLiveCarStageHeader();
+      syncGearboxUi();
+      renderVehicleList();
+    }
+
+    function renderVehicleList() {
+      const q = vehicleSearchInput.value.trim().toLowerCase();
+      const filtered = REAL_VEHICLES.filter((v) => {
+        if (activeVehicleCat !== "ALL" && v.cat !== activeVehicleCat) return false;
+        if (!q) return true;
+        const hay = `${v.make} ${v.model} ${v.years} ${v.tag} ${v.cat} ${v.bodyStyle || ""} ${v.keywords || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      vehicleCountBadge.textContent = `${filtered.length} รุ่น`;
+      vehicleList.innerHTML = "";
+      if (filtered.length === 0) {
+        vehicleList.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:12px;text-align:center;">ไม่พบรุ่นรถที่ค้นหา ลองพิมพ์ยี่ห้อหรือรุ่น เช่น Civic, Kia, เกีย, เกาหลี, Revo, D-Max, BYD, 5MT</div>`;
+        return;
+      }
+
+      filtered.forEach((v) => {
+        const isSel = state.selectedVehicleId === v.id;
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "vehicle-item" + (isSel ? " selected" : "");
+        const thumbColor = isSel ? "#22c55e" : (v.cat === "EV" ? "#00e5ff" : (v.make === "Kia" ? "#f97316" : "#94a3b8"));
+        item.innerHTML = `
+          <div class="veh-left">
+            <div class="veh-car-thumb">${renderMiniCarSvg(v.bodyStyle, thumbColor)}</div>
+            <div>
+              <div class="veh-name">${v.make} ${v.model} <span style="color:var(--muted);font-weight:600;font-size:11px;">(${v.years})</span></div>
+              <div class="veh-meta">Redline ${v.redline} RPM · ล้อ ${v.wheel}" · ${v.trans === "MT" ? "เกียร์ธรรมดา" : "เกียร์ออโต้/EV"}</div>
+            </div>
+          </div>
+          <span class="veh-badge">${v.tag}</span>
+        `;
+        item.addEventListener("click", () => applyRealVehicle(v));
+        vehicleList.appendChild(item);
+      });
+    }
+
+    function selectProfile(idx) {
+      if (idx < 0 || idx >= PROFILES.length) return;
+      state.profileIndex = idx;
+      const p = getCurrentProfile();
+      state.stageBodyStyle = p.bodyStyle;
+      if (!state.selectedVehicleId) {
+        state.customIdleRpm = p.idleRpm;
+        state.customRedlineRpm = p.redlineRpm;
+        state.gearShiftRpms = makeShiftRpms(state.gearCount, state.customRedlineRpm);
+        if (selectedVehicleThumb) {
+          selectedVehicleThumb.innerHTML = renderMiniCarSvg(p.bodyStyle, p.accent);
+        }
+        syncGearboxUi();
+      }
+      if (!state.running) {
+        state.rpm = state.customIdleRpm;
+      }
+      state.peakRpm = Math.max(state.customIdleRpm, state.rpm);
+      applyProfileWaveforms();
+      refreshLiveCarStageHeader();
+      syncDynamicsUi();
+      renderProfiles();
+    }
+
+    function renderProfiles() {
+      profilesGrid.innerHTML = "";
+      PROFILES.forEach((p, idx) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "profile-card" + (idx === state.profileIndex ? " selected" : "");
+        card.style.setProperty("--card-accent", p.accent);
+        card.innerHTML = `
+          <div class="profile-top">
+            <div class="profile-title"><span class="profile-dot"></span>${p.name}</div>
+            <span class="profile-key">${idx + 1}</span>
+          </div>
+          <div class="profile-car-thumb">${renderMiniCarSvg(p.bodyStyle, p.accent)}</div>
+          <div class="profile-tag">${p.tag}</div>
+          <div class="profile-sub">${p.sub}</div>
+          <div class="profile-meta">
+            <span>Redline ${p.redlineRpm} RPM</span>
+            <span>Idle ${p.idleRpm}</span>
+          </div>
+        `;
+        card.addEventListener("click", () => selectProfile(idx));
+        profilesGrid.appendChild(card);
+      });
+    }
+
+    function setTransmissionMode(mode) {
+      state.transmissionMode = mode;
+      const isAT = mode === "AT";
+      modeAtBtn.classList.toggle("active", isAT);
+      modeMtBtn.classList.toggle("active", !isAT);
+      modeMtBtn.classList.toggle("mt", !isAT);
+      transDesc.textContent = isAT
+        ? "A/T (DSG/DCT): เปลี่ยนเกียร์อัตโนมัติ ตัดรอบไว ~75ms พร้อมเสียงตดกระชับ"
+        : "M/T (เกียร์ธรรมดา): ตัดคลัตช์ ~220ms + เบิ้ลรอบ Rev-Match ตอนเชนจ์เกียร์ลง";
+    }
+
+    function updateIgnitionUi() {
+      statusDot.classList.toggle("running", state.running);
+      ignitionBtn.classList.toggle("running", state.running);
+      ignitionBtn.textContent = state.running ? "ดับเครื่องยนต์ (STOP)" : "สตาร์ตเครื่องยนต์ (START)";
+      modeBadge.textContent = state.running ? "ENGINE ON" : "STANDBY";
+      modeBadge.style.color = state.running ? "#22c55e" : "#00e5ff";
+      modeBadge.style.borderColor = state.running ? "rgba(34,197,94,0.45)" : "rgba(0,229,255,0.4)";
+    }
+
+    function updateTelemetryUi() {
+      liveRpmReadout.textContent = String(Math.round(state.rpm));
+      const thrPct = Math.round(state.throttle * 100);
+      liveThrottleReadout.textContent = thrPct + "%";
+      peakRpmReadout.textContent = String(Math.round(state.peakRpm));
+      throttleBarFill.style.width = thrPct + "%";
+    }
+
+    ignitionBtn.addEventListener("click", () => {
+      initAudio();
+      state.running = !state.running;
+      if (state.running) {
+        state.rpm = state.customIdleRpm;
+        state.peakRpm = state.customIdleRpm;
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      } else {
+        state.gasPressed = false;
+        state.brakePressed = false;
+        gasBtn.classList.remove("pressed");
+        brakeBtn.classList.remove("pressed");
+      }
+      updateIgnitionUi();
+    });
+
+    modeAtBtn.addEventListener("click", () => setTransmissionMode("AT"));
+    modeMtBtn.addEventListener("click", () => setTransmissionMode("MT"));
+
+    neutralRevBtn.addEventListener("click", () => {
+      state.gear = 0;
+      state.speedKmh = 0;
+    });
+
+    function shiftUp() {
+      if (state.gear < state.gearCount) {
+        state.gear++;
+        if (state.gear > 1) {
+          if (state.transmissionMode === "MT") {
+            state.shiftCutMode = "MT";
+            state.shiftCutTimer = 0.22; // ~220ms M/T clutch shift cut
+            triggerPop(0.95);
+            if (state.boost > 0.28) triggerBov(state.boost * 0.95);
+          } else {
+            state.shiftCutMode = "AT";
+            state.shiftCutTimer = 0.075; // ~75ms A/T DSG/DCT upshift bark
+            triggerDsgBark();
+            if (state.boost > 0.35) triggerBov(state.boost * 0.75);
+          }
+        }
+      }
+    }
+
+    function shiftDown() {
+      if (state.gear > 0) {
+        state.gear--;
+        if (state.gear >= 1 && state.speedKmh > 8) {
+          if (state.transmissionMode === "MT") {
+            state.revMatchBlip = 0.42; // Crisp M/T rev-match downshift blip
+            triggerRevMatchBark();
+          } else {
+            state.revMatchBlip = 0.20;
+          }
+        }
+      }
+    }
+
+    shiftUpBtn.addEventListener("click", shiftUp);
+    shiftDownBtn.addEventListener("click", shiftDown);
+
+    // Sound Dynamics slider bindings
+    subBassSlider.addEventListener("input", () => {
+      const dyn = getCurrentDynamics();
+      dyn.subBass = Number(subBassSlider.value);
+      subBassVal.textContent = dyn.subBass + "%";
+    });
+    aggressionSlider.addEventListener("input", () => {
+      const dyn = getCurrentDynamics();
+      dyn.aggression = Number(aggressionSlider.value);
+      aggressionVal.textContent = dyn.aggression + "%";
+      updateShaperCurve();
+    });
+    toneSlider.addEventListener("input", () => {
+      const dyn = getCurrentDynamics();
+      dyn.tone = Number(toneSlider.value);
+      toneVal.textContent = dyn.tone + "%";
+    });
+    turboSlider.addEventListener("input", () => {
+      const dyn = getCurrentDynamics();
+      dyn.turbo = Number(turboSlider.value);
+      turboVal.textContent = dyn.turbo + "%";
+    });
+    popsSlider.addEventListener("input", () => {
+      const dyn = getCurrentDynamics();
+      dyn.pops = Number(popsSlider.value);
+      popsVal.textContent = dyn.pops + "%";
+    });
+    resetDynamicsBtn.addEventListener("click", () => {
+      const p = getCurrentProfile();
+      carDynamics[p.id] = { ...p.defaultDynamics };
+      syncDynamicsUi();
+      updateShaperCurve();
+    });
+
+    // Vehicle Search & Deep Gearbox bindings
+    vehicleSearchInput.addEventListener("input", renderVehicleList);
+    vehicleCategoryChips.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        activeVehicleCat = chip.dataset.cat;
+        vehicleCategoryChips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
+        renderVehicleList();
+      });
+    });
+
+    resetVehicleTuningBtn.addEventListener("click", () => {
+      const p = getCurrentProfile();
+      state.selectedVehicleId = null;
+      state.gearCount = 6;
+      state.gearRatios = [...DEFAULT_GEAR_RATIOS_BY_COUNT[6]];
+      state.finalDrive = 3.55;
+      state.customIdleRpm = p.idleRpm;
+      state.customRedlineRpm = p.redlineRpm;
+      state.gearShiftRpms = makeShiftRpms(6, p.redlineRpm);
+      state.wheelSizeInches = 17;
+      state.flywheelInertia = 0.45;
+      state.throttleSensitivity = 1.0;
+      selectedVehicleTitle.textContent = "ค่าเริ่มต้น (Custom 6-Speed)";
+      selectedVehicleMeta.textContent = "แตะเลือกรถด้านล่างเพื่อตั้งค่าเกียร์ อัตราทด รอบเปลี่ยนเกียร์ และขนาดล้อ";
+      state.stageBodyStyle = p.bodyStyle;
+      if (selectedVehicleThumb) {
+        selectedVehicleThumb.innerHTML = renderMiniCarSvg(p.bodyStyle, p.accent);
+      }
+      refreshLiveCarStageHeader();
+      syncGearboxUi();
+      renderVehicleList();
+    });
+
+    gearCountRow.querySelectorAll(".gear-count-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyGearCount(Number(btn.dataset.gears)));
+    });
+
+    customIdleSlider.addEventListener("input", () => {
+      state.customIdleRpm = Number(customIdleSlider.value);
+      customIdleVal.textContent = state.customIdleRpm + " RPM";
+      renderPerGearSliders();
+    });
+
+    customRedlineSlider.addEventListener("input", () => {
+      state.customRedlineRpm = Number(customRedlineSlider.value);
+      customRedlineVal.textContent = state.customRedlineRpm + " RPM";
+      state.gearShiftRpms = makeShiftRpms(state.gearCount, state.customRedlineRpm);
+      renderPerGearSliders();
+    });
+
+    wheelSizeSlider.addEventListener("input", () => {
+      state.wheelSizeInches = Number(wheelSizeSlider.value);
+      wheelSizeVal.textContent = state.wheelSizeInches + '"';
+    });
+
+    flywheelSlider.addEventListener("input", () => {
+      state.flywheelInertia = Number(flywheelSlider.value) / 100;
+      flywheelVal.textContent = state.flywheelInertia.toFixed(2);
+    });
+
+    // Acoustic Factors bindings
+    speakerPresetGroup.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.speakerPreset = btn.dataset.speaker;
+        speakerPresetGroup.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (state.speakerPreset === "STOCK_CAR") {
+          speakerPresetNote.textContent = "ป้องกันเบสต่ำ <38Hz + บูสต์ 85Hz ไม่ให้ลำโพงเดิมแตก";
+        } else if (state.speakerPreset === "SUBWOOFER") {
+          speakerPresetNote.textContent = "ปลดปล่อย Sub-Bass ลึก 24Hz+ เต็มพลังซับวูฟเฟอร์";
+        } else {
+          speakerPresetNote.textContent = "โทนเสียง Flat คมชัด เหมาะกับสาย AUX / หูฟัง";
+        }
+      });
+    });
+
+    speedCompSlider.addEventListener("input", () => {
+      state.speedVolumeComp = Number(speedCompSlider.value) / 100;
+      speedCompVal.textContent = speedCompSlider.value + "%";
+    });
+
+    cabinWarmthSlider.addEventListener("input", () => {
+      state.cabinWarmth = Number(cabinWarmthSlider.value) / 100;
+      cabinWarmthVal.textContent = cabinWarmthSlider.value + "%";
+    });
+
+    // RPM & Throttle Check / Tuner bindings
+    resetPeakBtn.addEventListener("click", () => {
+      state.peakRpm = state.rpm;
+      updateTelemetryUi();
+    });
+
+    throttleSensSlider.addEventListener("input", () => {
+      state.throttleSensitivity = Number(throttleSensSlider.value) / 100;
+      throttleSensVal.textContent = state.throttleSensitivity.toFixed(2) + "x";
+    });
+
+    rpmScaleSlider.addEventListener("input", () => {
+      state.rpmScale = Number(rpmScaleSlider.value) / 100;
+      rpmScaleVal.textContent = state.rpmScale.toFixed(2) + "x";
+    });
+
+    function bindHoldButton(btn, onChange) {
+      const press = (e) => {
+        e.preventDefault();
+        if (!state.running && btn === gasBtn) {
+          initAudio();
+          state.running = true;
+          updateIgnitionUi();
+        }
+        btn.classList.add("pressed");
+        onChange(true);
+      };
+      const release = () => {
+        btn.classList.remove("pressed");
+        onChange(false);
+      };
+      btn.addEventListener("pointerdown", press);
+      window.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
+    }
+
+    bindHoldButton(gasBtn, (v) => { state.gasPressed = v; });
+    bindHoldButton(brakeBtn, (v) => { state.brakePressed = v; });
+
+    volumeSlider.addEventListener("input", () => {
+      state.volume = Number(volumeSlider.value) / 100;
+      volumeLabel.textContent = volumeSlider.value + "%";
+    });
+
+    turboToggle.addEventListener("change", () => { state.turboEnabled = turboToggle.checked; });
+    popsToggle.addEventListener("change", () => { state.popsEnabled = popsToggle.checked; });
+
+    window.addEventListener("keydown", (e) => {
+      // Do not hijack keys while typing in vehicle search box
+      if (document.activeElement === vehicleSearchInput) return;
+      if (e.repeat) return;
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        if (!state.running) {
+          initAudio();
+          state.running = true;
+          updateIgnitionUi();
+        }
+        state.gasPressed = true;
+        gasBtn.classList.add("pressed");
+      } else if (e.code === "ArrowDown") {
+        e.preventDefault();
+        state.brakePressed = true;
+        brakeBtn.classList.add("pressed");
+      } else if (e.key === "e" || e.key === "E") {
+        shiftUp();
+      } else if (e.key === "q" || e.key === "Q") {
+        shiftDown();
+      } else if (e.key === "m" || e.key === "M") {
+        setTransmissionMode(state.transmissionMode === "AT" ? "MT" : "AT");
+      } else if (e.key >= "1" && e.key <= "8") {
+        selectProfile(Number(e.key) - 1);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (document.activeElement === vehicleSearchInput) return;
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        state.gasPressed = false;
+        gasBtn.classList.remove("pressed");
+      } else if (e.code === "ArrowDown") {
+        state.brakePressed = false;
+        brakeBtn.classList.remove("pressed");
+      }
+    });
+
+    // Main animation & physics loop
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      stepSimulation(dt);
+      updateAudioGraph();
+      drawGauge();
+      updateLiveCarStage(dt);
+      updateTelemetryUi();
+      requestAnimationFrame(loop);
+    }
+
+    renderProfiles();
+    syncDynamicsUi();
+    syncGearboxUi();
+    renderVehicleList();
+    setTransmissionMode("AT");
+    updateIgnitionUi();
+    if (selectedVehicleThumb) {
+      const p0 = getCurrentProfile();
+      selectedVehicleThumb.innerHTML = renderMiniCarSvg(p0.bodyStyle, p0.accent);
+    }
+    refreshLiveCarStageHeader();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

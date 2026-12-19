@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CarEngineSynth</string>
+    <string name="notification_channel_name">ระบบเสียงเครื่องยนต์จำลอง</string>
+    <string name="notification_channel_desc">เล่นเสียงเครื่องยนต์สังเคราะห์ต่อเนื่องในพื้นหลังขณะขับรถ</string>
+    <string name="notification_title">CarEngineSynth กำลังทำงาน</string>
+    <string name="notification_action_stop">ดับเครื่อง</string>
+</resources>
